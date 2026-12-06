@@ -807,7 +807,10 @@ const AllProperties = () => {
             <div className="lp-profile-grid" style={{ marginTop: 14 }}>
               <div className="lp-info-card">
                 <div className="k">Posted By</div>
-                <div className="v">{view.poster_name || "—"}</div>
+                <div className="v">
+                  {view.poster_name || "—"}
+                  {view.poster_type ? ` · ${view.poster_type}` : ""}
+                </div>
               </div>
               <div className="lp-info-card">
                 <div className="k">Contact Phone</div>
