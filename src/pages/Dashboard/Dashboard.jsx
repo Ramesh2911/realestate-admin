@@ -36,6 +36,7 @@ import {
   getAdminStatsApi,
   getLogsApi,
   getPropertyStatsApi,
+  getTopViewsApi,
 } from "../../services/auth.api";
 import useCountUp from "../../hooks/useCountUp";
 import "./Dashboard.css";
@@ -549,6 +550,70 @@ const PropertiesTable = ({ rows }) => (
 );
 
 /* ─────────────────────────────────────────────
+    TOP PROPERTIES BY VIEWS (note 19 — rank-wise top 15)
+───────────────────────────────────────────── */
+const TopViewsTable = ({ rows }) => (
+  <div className="section-card">
+    <div className="section-head">
+      <div>
+        <h3 className="section-title">Top Properties by Views</h3>
+        <div className="section-sub">
+          Approved listings ranked by page views
+        </div>
+      </div>
+      <span className="chart-tag">Top 15</span>
+    </div>
+
+    {rows.length ? (
+      <div className="table-wrap">
+        <table className="dash-table">
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>ID</th>
+              <th>Property</th>
+              <th>Views</th>
+              <th>Price</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((p, idx) => (
+              <tr key={p.id || idx}>
+                <td className="cell-id">#{idx + 1}</td>
+                <td className="cell-id">#{p.id}</td>
+                <td>
+                  <div className="cell-title">
+                    {p.property_title || "—"}
+                  </div>
+                  <span className="cell-city">
+                    <FiMapPin size={11} />
+                    {p.city || "—"}
+                  </span>
+                </td>
+                <td className="cell-price">{formatNumber(p.view_count ?? 0)}</td>
+                <td className="cell-price">{formatPrice(p.price)}</td>
+                <td>
+                  <span className={`status-pill ${statusClass(p.property_status)}`}>
+                    {p.property_status || "—"}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    ) : (
+      <EmptyState
+        icon={FiHome}
+        title="No view data yet"
+        text="Rankings appear once properties start receiving views."
+      />
+    )}
+  </div>
+);
+
+/* ─────────────────────────────────────────────
     ACTIVITY TIMELINE
 ───────────────────────────────────────────── */
 const ActivityTimeline = ({ items, fallbackName }) => (
@@ -625,6 +690,7 @@ const Dashboard = () => {
   const [adminStats, setAdminStats] = useState(null);
   const [propStats, setPropStats] = useState(null);
   const [logs, setLogs] = useState([]);
+  const [topViews, setTopViews] = useState([]);
 
   const isSuperAdmin = activeRole === "SUPER_ADMIN";
   const isAdminLike = activeRole === "ADMIN_A" || activeRole === "ADMIN_B";
@@ -639,11 +705,19 @@ const Dashboard = () => {
       else setLoading(true);
       setError(null);
       try {
+        const topViewsPromise = getTopViewsApi()
+          .then((res) => {
+            const d = res.data?.data ?? res.data ?? [];
+            setTopViews(Array.isArray(d) ? d : []);
+          })
+          .catch(() => setTopViews([]));
+
         if (isSuperAdmin) {
           const [dashRes, logsRes, propRes] = await Promise.all([
             getDashboardStatsApi(),
             getLogsApi({ page: 1, limit: 10 }),
             getPropertyStatsApi(),
+            topViewsPromise,
           ]);
           setDashboardStats(dashRes.data?.data || dashRes.data || {});
           setPropStats(propRes.data?.data || propRes.data || {});
@@ -652,8 +726,10 @@ const Dashboard = () => {
           const adminRes = await getAdminStatsApi();
           setAdminStats(adminRes.data?.data || adminRes.data || {});
           setLogs([]);
+          await topViewsPromise;
         } else {
           setLogs([]);
+          setTopViews([]);
         }
       } catch (err) {
         console.error("Dashboard fetch error:", err);
@@ -916,6 +992,7 @@ const Dashboard = () => {
   const showCharts = isSuperAdmin && propStats;
   const showProperties = isSuperAdmin;
   const showTimeline = isSuperAdmin || isAdminLike;
+  const showTopViews = (isSuperAdmin || isAdminLike) && topViews.length > 0;
 
   return (
     <div className="dash-page">
@@ -1023,6 +1100,9 @@ const Dashboard = () => {
 
       {/* ── CHARTS ── */}
       {showCharts && <ChartsRow propStats={propStats} />}
+
+      {/* ── TOP VIEWS (note 19) ── */}
+      {showTopViews && <TopViewsTable rows={topViews.slice(0, 15)} />}
 
       {/* ── PROPERTIES + ACTIVITY ── */}
       <div className={`dash-bottom ${showProperties ? "" : "single"}`}>

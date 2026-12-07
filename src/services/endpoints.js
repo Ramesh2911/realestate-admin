@@ -24,6 +24,7 @@ export const PROPERTY = {
   DELETE: (id) => `/properties/delete/${id}`,
   CATEGORIES: "/properties/categories",
   AMENITIES: "/properties/amenities",
+  TOP_VIEWS: "/properties/admin/top-views",
 };
 
 export const AMENITIES = {
