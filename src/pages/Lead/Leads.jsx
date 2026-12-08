@@ -30,6 +30,7 @@ import {
   getLoansApi,
   getAllLeadsApi,
   getPropertyByIdApi,
+  getContactMessagesApi,
 } from "../../services/auth.api";
 import {
   ListHero,
@@ -74,6 +75,11 @@ const LOAN_EMPTY = {
 const FOOTER_EMPTY = {
   title: "No footer subscribers",
   sub: "Emails captured from the footer newsletter form will appear here.",
+};
+
+const CONTACT_EMPTY = {
+  title: "No contact messages",
+  sub: "Website contact form submissions will appear here.",
 };
 
 const PROP_VIEW_EMPTY = {
@@ -141,6 +147,7 @@ const Leads = () => {
   const [interests, setInterests] = useState([]);
   const [news, setNews] = useState([]);
   const [loans, setLoans] = useState([]);
+  const [contacts, setContacts] = useState([]);
   const [propGroups, setPropGroups] = useState([]);
   const [loading, setLoading] = useState(true);
   const [propLoading, setPropLoading] = useState(false);
@@ -161,11 +168,12 @@ const Leads = () => {
 
   const loadData = useCallback(async () => {
     setError(null);
-    const [a, b, c, d] = await Promise.allSettled([
+    const [a, b, c, d, e] = await Promise.allSettled([
       getLeadsApi(),
       getAllInterestsApi(),
       getNewsletterApi(),
       getLoansApi(),
+      getContactMessagesApi(),
     ]);
     if (a.status === "fulfilled") {
       const d = a.value?.data?.data || a.value?.data || [];
@@ -184,6 +192,10 @@ const Leads = () => {
     if (d.status === "fulfilled") {
       const d = d.value?.data?.data || d.value?.data || [];
       setLoans(Array.isArray(d) ? d : []);
+    }
+    if (e.status === "fulfilled") {
+      const d = e.value?.data?.data || e.value?.data || [];
+      setContacts(Array.isArray(d) ? d : []);
     }
     setLoading(false);
   }, []);
@@ -396,6 +408,16 @@ const Leads = () => {
     );
   }, [loans, dq]);
 
+  const filteredContacts = useMemo(() => {
+    const s = dq.trim().toLowerCase();
+    if (!s) return contacts;
+    return contacts.filter((r) =>
+      [r.name, r.email, r.phone, r.subject, r.message, `ct-${r.id}`, String(r.id)]
+        .filter(Boolean)
+        .some((f) => String(f).toLowerCase().includes(s))
+    );
+  }, [contacts, dq]);
+
   const filteredGroups = useMemo(() => {
     const s = dq.trim().toLowerCase();
     if (!s) return propGroups;
@@ -418,7 +440,9 @@ const Leads = () => {
         ? filteredInts
         : tab === "loan"
           ? filteredLoans
-          : filteredNews;
+          : tab === "contact"
+            ? filteredContacts
+            : filteredNews;
 
   const reqStats = useMemo(() => {
     const total = reqs.length;
@@ -497,6 +521,21 @@ const Leads = () => {
     ];
   }, [footerNews]);
 
+  const contactStats = useMemo(() => {
+    const total = contacts.length;
+    const withPhone = contacts.filter((c) => c.phone).length;
+    const week = contacts.filter((i) => {
+      const t = new Date(i.created_at || 0).getTime();
+      return Number.isFinite(t) && Date.now() - t < 7 * 86400000;
+    }).length;
+    return [
+      { label: "Contact Messages", value: fmtNum(total), icon: FaFeatherAlt, tone: "blue" },
+      { label: "Last 7 Days", value: fmtNum(week), sub: "recent submissions", icon: FaClock, tone: "amber" },
+      { label: "With Phone", value: fmtNum(withPhone), sub: "callable leads", icon: FaUsers, tone: "green" },
+      { label: "With Email", value: fmtNum(contacts.filter((c) => c.email).length), sub: "reachable by mail", icon: FaBolt, tone: "slate" },
+    ];
+  }, [contacts]);
+
   const stats =
     tab === "req"
       ? reqStats
@@ -506,7 +545,9 @@ const Leads = () => {
           ? loanStats
           : tab === "footer"
             ? footerStats
-            : newsStats;
+            : tab === "contact"
+              ? contactStats
+              : newsStats;
 
   const propViewStats = useMemo(() => {
     const groups = propGroups.length;
@@ -820,6 +861,59 @@ const Leads = () => {
     },
   ];
 
+  const contactColumns = [
+    {
+      key: "id",
+      label: "ID",
+      sortable: true,
+      width: "90px",
+      cell: (r) => <span className="lp-id">#CT-{r.id}</span>,
+    },
+    {
+      key: "name",
+      label: "Sender",
+      sortable: true,
+      cell: (r) => (
+        <div className="lp-user">
+          <Avatar name={r.name} />
+          <div style={{ minWidth: 0 }}>
+            <div className="lp-user-name">{r.name || "—"}</div>
+            <div className="lp-cell-sub">{r.email || r.phone || "No contact"}</div>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "subject",
+      label: "Subject",
+      sortable: true,
+      cell: (r) => (
+        <div style={{ minWidth: 0 }}>
+          <div className="lp-user-name">{r.subject || "—"}</div>
+          <div className="lp-cell-sub" title={r.message || ""}>
+            {(r.message || "").slice(0, 80)}
+            {(r.message || "").length > 80 ? "…" : ""}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "phone",
+      label: "Phone",
+      sortable: true,
+      width: "130px",
+      cell: (r) => <span className="lp-muted">{r.phone || "—"}</span>,
+    },
+    {
+      key: "created_at",
+      label: "Received",
+      sortable: true,
+      sortValue: (r) => new Date(r.created_at || 0).getTime() || 0,
+      width: "115px",
+      cell: (r) => <span className="lp-muted">{fmtWhen(r.created_at)}</span>,
+    },
+  ];
+
   const loanColumns = [
     {
       key: "id",
@@ -866,7 +960,7 @@ const Leads = () => {
     },
   ];
 
-  const TAB_COLUMNS = { req: reqColumns, int: intColumns, news: newsColumns, footer: newsColumns, loan: loanColumns };
+  const TAB_COLUMNS = { req: reqColumns, int: intColumns, news: newsColumns, footer: newsColumns, loan: loanColumns, contact: contactColumns };
   const columns = TAB_COLUMNS[tab] || reqColumns;
 
   const pages = Math.max(1, Math.ceil(filtered.length / perPage));
@@ -914,6 +1008,16 @@ const Leads = () => {
         { label: "Amount", value: (r) => r.amount ?? "" },
         { label: "Created", value: (r) => r.created_at || "" },
       ]);
+    } else if (tab === "contact") {
+      downloadCsv(`contact-messages-${day}.csv`, filtered, [
+        { label: "ID", value: (r) => `CT-${r.id}` },
+        { label: "Name", value: (r) => r.name || "" },
+        { label: "Email", value: (r) => r.email || "" },
+        { label: "Phone", value: (r) => r.phone || "" },
+        { label: "Subject", value: (r) => r.subject || "" },
+        { label: "Message", value: (r) => r.message || "" },
+        { label: "Received", value: (r) => r.created_at || "" },
+      ]);
     } else {
       const name = tab === "footer" ? `footer-subscribers-${day}.csv` : `newsletter-subscribers-${day}.csv`;
       downloadCsv(name, filtered, [
@@ -934,6 +1038,7 @@ const Leads = () => {
     { key: "news", label: "Newsletter", count: popupNews.length },
     { key: "loan", label: "Loan", count: loans.length },
     { key: "footer", label: "Footer Subscribers", count: footerNews.length },
+    { key: "contact", label: "Contact Messages", count: contacts.length },
   ];
 
   const TAB_META = {
@@ -942,6 +1047,7 @@ const Leads = () => {
     news: { title: "Newsletter Subscribers", empty: NEWS_EMPTY, placeholder: "Search email or source…" },
     loan: { title: "Loan Applications", empty: LOAN_EMPTY, placeholder: "Search applicant, phone or email…" },
     footer: { title: "Footer Subscribers", empty: FOOTER_EMPTY, placeholder: "Search footer email…" },
+    contact: { title: "Contact Messages", empty: CONTACT_EMPTY, placeholder: "Search name, subject, phone or message…" },
   };
   const meta = TAB_META[tab] || TAB_META.req;
   const totalCount =
@@ -953,7 +1059,9 @@ const Leads = () => {
           ? loans.length
           : tab === "footer"
             ? footerNews.length
-            : popupNews.length;
+            : tab === "contact"
+              ? contacts.length
+              : popupNews.length;
 
   return (
     <div className="lp-page">
