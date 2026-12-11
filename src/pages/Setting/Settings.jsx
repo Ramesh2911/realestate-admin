@@ -699,7 +699,7 @@ const PlatformPanel = () => {
                 type="text"
                 value={form.newsletter_heading}
                 onChange={(e) => set("newsletter_heading", e.target.value)}
-                placeholder="e.g. Get A Discount"
+                placeholder="e.g. Subscribe to our Newsletter"
                 readOnly={ro}
                 disabled={ro}
                 className={ro ? "st-readonly" : ""}
@@ -734,7 +734,7 @@ const PlatformPanel = () => {
                   </span>
                   <div className="st-preview-frame">
                     <div className="st-preview-title">
-                      {form.newsletter_heading || "Get A Discount"}
+                      {form.newsletter_heading || "Subscribe to our Newsletter"}
                     </div>
                     <div className="st-preview-row">
                       <span className="st-preview-input">
