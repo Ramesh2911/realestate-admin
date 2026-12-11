@@ -508,6 +508,12 @@ const AllProperties = () => {
       cell: (r) => (
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           <StatusPill tone={statusTone(statusOf(r))}>{statusOf(r)}</StatusPill>
+          {statusOf(r) === "Approved" ? (
+            <StatusPill tone="green">
+              <FaCheck size={9} style={{ marginRight: 4 }} />
+              Verified
+            </StatusPill>
+          ) : null}
           {Number(r.featured) ? (
             <StatusPill tone="amber">Featured</StatusPill>
           ) : null}
@@ -781,6 +787,12 @@ const AllProperties = () => {
                 <StatusPill tone={statusTone(statusOf(view))}>
                   {statusOf(view)}
                 </StatusPill>
+                {statusOf(view) === "Approved" ? (
+                  <StatusPill tone="green">
+                    <FaCheck size={9} style={{ marginRight: 4 }} />
+                    Verified
+                  </StatusPill>
+                ) : null}
                 {Number(view.featured) ? (
                   <StatusPill tone="amber">Featured</StatusPill>
                 ) : null}
