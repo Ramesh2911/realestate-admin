@@ -11,6 +11,8 @@ import {
   FaSwimmingPool,
   FaImages,
   FaLayerGroup,
+  FaStar,
+  FaFire,
 } from "react-icons/fa";
 import {
   getPropertyByIdApi,
@@ -57,6 +59,10 @@ const emptyForm = {
   pincode: "",
   latitude: "",
   longitude: "",
+  featured: 0,
+  featured_order: "0",
+  popular: 0,
+  popular_order: "0",
 };
 
 const toDateInput = (v) => {
@@ -149,6 +155,10 @@ const PropertyEditModal = ({ open, propertyId, onClose, onSaved }) => {
           pincode: p.pincode || "",
           latitude: p.latitude != null ? String(p.latitude) : "",
           longitude: p.longitude != null ? String(p.longitude) : "",
+          featured: Number(p.featured) ? 1 : 0,
+          featured_order: String(p.featured_order ?? 0),
+          popular: Number(p.popular) ? 1 : 0,
+          popular_order: String(p.popular_order ?? 0),
         });
         setExistingImages(Array.isArray(p.images) ? p.images : []);
         setImagesToDelete([]);
@@ -271,6 +281,10 @@ const PropertyEditModal = ({ open, propertyId, onClose, onSaved }) => {
       fd.append("pincode", form.pincode);
       if (form.latitude) fd.append("latitude", form.latitude);
       if (form.longitude) fd.append("longitude", form.longitude);
+      fd.append("featured", String(form.featured ? 1 : 0));
+      fd.append("featured_order", String(parseInt(form.featured_order, 10) || 0));
+      fd.append("popular", String(form.popular ? 1 : 0));
+      fd.append("popular_order", String(parseInt(form.popular_order, 10) || 0));
       fd.append(
         "amenities",
         JSON.stringify(selectedAmenities.map((x) => parseInt(x, 10)).filter(Boolean))
@@ -551,6 +565,85 @@ const PropertyEditModal = ({ open, propertyId, onClose, onSaved }) => {
                   onChange={(e) => setF("possession_date", e.target.value)}
                 />
               </div>
+            </div>
+          </Section>
+
+          <Section
+            icon={<FaStar />}
+            tone="amber"
+            title="Home Sections"
+            hint="Show this listing on the home page Featured / Popular strips"
+            badge={
+              form.featured || form.popular
+                ? [form.featured ? "Featured" : null, form.popular ? "Popular" : null].filter(Boolean).join(" · ")
+                : "Off"
+            }
+            badgeOn={Boolean(form.featured || form.popular)}
+          >
+            <div className="pe-home-sections">
+              <div className="pe-home-row">
+                <label className="pe-home-toggle">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.featured)}
+                    onChange={(e) => setF("featured", e.target.checked ? 1 : 0)}
+                  />
+                  <span className="pe-home-icon featured">
+                    <FaStar size={11} />
+                  </span>
+                  <span className="pe-home-label">
+                    <strong>Featured Properties</strong>
+                    <em>Home · Featured strip</em>
+                  </span>
+                </label>
+                <div className="pe-home-order">
+                  <label htmlFor="pe-featured-order">Position</label>
+                  <input
+                    id="pe-featured-order"
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={form.featured_order}
+                    disabled={!form.featured}
+                    onChange={(e) => setF("featured_order", e.target.value)}
+                    placeholder="0"
+                  />
+                </div>
+              </div>
+
+              <div className="pe-home-row">
+                <label className="pe-home-toggle">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.popular)}
+                    onChange={(e) => setF("popular", e.target.checked ? 1 : 0)}
+                  />
+                  <span className="pe-home-icon popular">
+                    <FaFire size={11} />
+                  </span>
+                  <span className="pe-home-label">
+                    <strong>Popular Properties</strong>
+                    <em>Home · Popular strip (manual order)</em>
+                  </span>
+                </label>
+                <div className="pe-home-order">
+                  <label htmlFor="pe-popular-order">Position</label>
+                  <input
+                    id="pe-popular-order"
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={form.popular_order}
+                    disabled={!form.popular}
+                    onChange={(e) => setF("popular_order", e.target.value)}
+                    placeholder="0"
+                  />
+                </div>
+              </div>
+
+              <p className="pe-home-hint">
+                Position <strong>0</strong> = auto (id order). Use 1, 2, 3… to pin a specific slot — lower number appears first.
+              </p>
             </div>
           </Section>
 

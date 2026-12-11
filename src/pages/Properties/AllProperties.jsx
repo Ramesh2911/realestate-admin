@@ -517,6 +517,9 @@ const AllProperties = () => {
           {Number(r.featured) ? (
             <StatusPill tone="amber">Featured</StatusPill>
           ) : null}
+          {Number(r.popular) ? (
+            <StatusPill tone="red">Popular</StatusPill>
+          ) : null}
         </div>
       ),
     },
@@ -796,6 +799,9 @@ const AllProperties = () => {
                 {Number(view.featured) ? (
                   <StatusPill tone="amber">Featured</StatusPill>
                 ) : null}
+                {Number(view.popular) ? (
+                  <StatusPill tone="red">Popular</StatusPill>
+                ) : null}
                 <VerifyChips
                   superStatus={view.super_admin_status || "Pending"}
                   adminA={view.admin_a_status || "Pending"}
@@ -918,7 +924,19 @@ const AllProperties = () => {
               </div>
               <div className="lp-info-card">
                 <div className="k">Featured</div>
-                <div className="v">{Number(view.featured) ? "Yes" : "No"}</div>
+                <div className="v">
+                  {Number(view.featured)
+                    ? `Yes · pos ${view.featured_order ?? 0}`
+                    : "No"}
+                </div>
+              </div>
+              <div className="lp-info-card">
+                <div className="k">Popular</div>
+                <div className="v">
+                  {Number(view.popular)
+                    ? `Yes · pos ${view.popular_order ?? 0}`
+                    : "No"}
+                </div>
               </div>
             </div>
 
