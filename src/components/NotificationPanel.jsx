@@ -13,9 +13,22 @@ const extractList = (res) => {
   const d = res?.data;
   if (Array.isArray(d)) return d;
   if (Array.isArray(d?.data)) return d.data;
+  if (Array.isArray(d?.data?.notifications)) return d.data.notifications;
   if (Array.isArray(d?.notifications)) return d.notifications;
   if (Array.isArray(d?.rows)) return d.rows;
   return [];
+};
+
+const buildPath = (item) => {
+  if (item?.path) return item.path;
+  if (item?.link) return item.link;
+  const ref = String(item?.reference_type || "").toUpperCase();
+  const refId = item?.reference_id;
+  if (ref === "PROPERTY") return "/properties";
+  if (ref === "ENQUIRY" || ref === "INTEREST") return "/leads";
+  if (ref === "SITE_VISIT") return "/site-visits";
+  if (ref === "RE_APPROVAL") return "/properties";
+  return null;
 };
 
 const extractCount = (res) => {
@@ -105,7 +118,7 @@ const NotificationPanel = () => {
         /* ignore */
       }
     }
-    const path = item?.path || item?.link;
+    const path = buildPath(item);
     if (path) {
       navigate(path);
       setOpen(false);
