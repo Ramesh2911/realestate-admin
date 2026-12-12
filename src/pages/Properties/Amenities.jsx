@@ -20,6 +20,7 @@ import {
   StatGrid,
   Toolbar,
   ListTable,
+  Pager,
   Modal,
   Confirm,
   StatusPill,
@@ -36,6 +37,8 @@ const Amenities = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(10);
   const [formOpen, setFormOpen] = useState(false);
   const [formId, setFormId] = useState(null);
   const [form, setForm] = useState({ amenity_name: "", status: 1 });
@@ -68,6 +71,7 @@ const Amenities = () => {
 
   const onSearch = (v) => {
     setQ(v);
+    setPage(1);
   };
 
   const openCreate = () => {
@@ -137,6 +141,10 @@ const Amenities = () => {
         .some((f) => String(f).toLowerCase().includes(s))
     );
   }, [items, dq]);
+
+  const pages = Math.max(1, Math.ceil(filtered.length / perPage));
+  const cur = Math.min(page, pages);
+  const slice = filtered.slice((cur - 1) * perPage, cur * perPage);
 
   const stats = useMemo(() => {
     const active = items.filter((r) => Number(r.status) === 1).length;
@@ -258,7 +266,7 @@ const Amenities = () => {
 
         <ListTable
           columns={columns}
-          rows={filtered}
+          rows={slice}
           rowKey={(r) => r.id}
           loading={loading}
           error={error}
@@ -266,6 +274,19 @@ const Amenities = () => {
           empty={EMPTY}
           initialSort={{ key: "id", dir: "asc" }}
         />
+
+        {!loading && !error && filtered.length > 0 && (
+          <Pager
+            total={filtered.length}
+            page={cur}
+            onPage={setPage}
+            perPage={perPage}
+            onPerPage={(n) => {
+              setPerPage(n);
+              setPage(1);
+            }}
+          />
+        )}
       </div>
 
       <Modal

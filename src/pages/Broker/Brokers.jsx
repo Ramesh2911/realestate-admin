@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   FaUserTie,
   FaHome,
@@ -18,6 +19,7 @@ import {
   Avatar,
   StatusPill,
 } from "../../components/ListUI";
+import AccountPropertiesPeek from "../../components/AccountPropertiesPeek";
 import { useDebounced, fmtNum, downloadCsv } from "../../utils/list";
 
 const EMPTY = {
@@ -28,7 +30,9 @@ const EMPTY = {
 const statusOf = (r) => r.status || "Active";
 
 const Brokers = () => {
+  const navigate = useNavigate();
   const [brokers, setBrokers] = useState([]);
+  const [meta, setMeta] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [q, setQ] = useState("");
@@ -40,16 +44,26 @@ const Brokers = () => {
 
   const loadData = useCallback(async () => {
     setError(null);
+    setLoading(true);
     try {
-      const res = await getBrokerApi();
-      const data = res?.data?.data || res || [];
-      setBrokers(Array.isArray(data) ? data : []);
+      const params = { page, limit: perPage };
+      const term = dq.trim();
+      if (term) params.search = term;
+      if (status !== "all") params.status = status;
+      const res = await getBrokerApi(params);
+      const data = res?.data?.data;
+      if (data && Array.isArray(data.rows)) {
+        setBrokers(data.rows);
+        if (data.meta) setMeta(data.meta);
+      } else {
+        setBrokers(Array.isArray(data) ? data : []);
+      }
     } catch (err) {
       setError(err?.message || "Unable to load brokers. Please try again.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [page, perPage, dq, status]);
 
   useEffect(() => {
     loadData();
@@ -70,18 +84,16 @@ const Brokers = () => {
     setPage(1);
   };
 
-  const filtered = useMemo(() => {
-    const s = dq.trim().toLowerCase();
-    return brokers.filter((b) => {
-      if (status !== "all" && statusOf(b) !== status) return false;
-      if (!s) return true;
-      return [b.full_name, b.email, b.phone, `brk-${b.id}`, String(b.id)]
-        .filter(Boolean)
-        .some((f) => String(f).toLowerCase().includes(s));
-    });
-  }, [brokers, dq, status]);
+  const filtered = brokers;
 
   const stats = useMemo(() => {
+    if (meta) {
+      return [
+        { label: "Enrolled Brokers", value: fmtNum(meta.total), icon: FaUserTie, tone: "blue" },
+        { label: "Active Operators", value: fmtNum(meta.active), sub: `${meta.suspended} suspended`, icon: FaCheckCircle, tone: "green" },
+        { label: "Active Properties", value: fmtNum(meta.units), sub: "listed via brokers", icon: FaHome, tone: "slate" },
+      ];
+    }
     const active = brokers.filter((b) => statusOf(b) === "Active").length;
     const units = brokers.reduce(
       (acc, b) => acc + (parseInt(b.total_properties, 10) || 0),
@@ -92,16 +104,23 @@ const Brokers = () => {
       { label: "Active Operators", value: fmtNum(active), sub: `${brokers.length - active} suspended`, icon: FaCheckCircle, tone: "green" },
       { label: "Active Properties", value: fmtNum(units), sub: "listed via brokers", icon: FaHome, tone: "slate" },
     ];
-  }, [brokers]);
+  }, [meta, brokers]);
 
   const pills = useMemo(() => {
+    if (meta) {
+      return [
+        { key: "all", label: "All", count: meta.total },
+        { key: "Active", label: "Active", count: meta.active },
+        { key: "Suspended", label: "Suspended", count: meta.suspended },
+      ];
+    }
     const active = brokers.filter((b) => statusOf(b) === "Active").length;
     return [
       { key: "all", label: "All", count: brokers.length },
       { key: "Active", label: "Active", count: active },
       { key: "Suspended", label: "Suspended", count: brokers.length - active },
     ];
-  }, [brokers]);
+  }, [meta, brokers]);
 
   const columns = [
     {
@@ -142,10 +161,15 @@ const Brokers = () => {
       sortValue: (r) => parseInt(r.total_properties, 10) || 0,
       align: "right",
       cell: (r) => (
-        <span className="lp-status tone-blue">
+        <button
+          type="button"
+          className="lp-status tone-blue lp-link-chip"
+          title={`View properties posted by ${r.full_name || `broker #${r.id}`}`}
+          onClick={() => navigate(`/properties?owner=${r.id}`)}
+        >
           <FaHome size={10} />
           {fmtNum(r.total_properties || 0)} listed
-        </span>
+        </button>
       ),
     },
     {
@@ -178,23 +202,40 @@ const Brokers = () => {
     },
   ];
 
-  const pages = Math.max(1, Math.ceil(filtered.length / perPage));
+  const total = meta ? meta.total : filtered.length;
+  const pages = Math.max(1, Math.ceil(total / perPage));
   const cur = Math.min(page, pages);
-  const slice = filtered.slice((cur - 1) * perPage, cur * perPage);
+  const slice = filtered;
 
-  const exportCsv = () => {
-    downloadCsv(
-      `brokers-${new Date().toISOString().slice(0, 10)}.csv`,
-      filtered,
-      [
-        { label: "Broker ID", value: (r) => `BRK-${r.id}` },
-        { label: "Name", value: (r) => r.full_name || "" },
-        { label: "Email", value: (r) => r.email || "" },
-        { label: "Phone", value: (r) => r.phone || "" },
-        { label: "Properties", value: (r) => r.total_properties || 0 },
-        { label: "Status", value: (r) => statusOf(r) },
-      ]
-    );
+  const exportCsv = async () => {
+    try {
+      const params = { page: 1, limit: 5000 };
+      const term = dq.trim();
+      if (term) params.search = term;
+      if (status !== "all") params.status = status;
+      const res = await getBrokerApi(params);
+      const data = res?.data?.data;
+      const rows =
+        data && Array.isArray(data.rows)
+          ? data.rows
+          : Array.isArray(data)
+            ? data
+            : [];
+      downloadCsv(
+        `brokers-${new Date().toISOString().slice(0, 10)}.csv`,
+        rows,
+        [
+          { label: "Broker ID", value: (r) => `BRK-${r.id}` },
+          { label: "Name", value: (r) => r.full_name || "" },
+          { label: "Email", value: (r) => r.email || "" },
+          { label: "Phone", value: (r) => r.phone || "" },
+          { label: "Properties", value: (r) => r.total_properties || 0 },
+          { label: "Status", value: (r) => statusOf(r) },
+        ]
+      );
+    } catch {
+      /* export failure surfaces via empty file guard in downloadCsv */
+    }
   };
 
   const filtersActive = q !== "" || status !== "all";
@@ -258,7 +299,7 @@ const Brokers = () => {
             <div className="lp-panel-sub">
               {loading
                 ? "Loading…"
-                : `${fmtNum(filtered.length)} of ${fmtNum(brokers.length)} records`}
+                : `${fmtNum(total)} records${filtersActive ? " matching filters" : ""}`}
             </div>
           </div>
         </div>
@@ -274,9 +315,9 @@ const Brokers = () => {
           initialSort={{ key: "full_name", dir: "asc" }}
         />
 
-        {!loading && !error && filtered.length > 0 && (
+        {!loading && !error && total > 0 && (
           <Pager
-            total={filtered.length}
+            total={total}
             page={cur}
             onPage={setPage}
             perPage={perPage}
@@ -324,6 +365,7 @@ const Brokers = () => {
                 <div className="v">Broker</div>
               </div>
             </div>
+            <AccountPropertiesPeek userId={view.id} />
           </>
         )}
       </Modal>

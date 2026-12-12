@@ -24,6 +24,7 @@ import {
   ListHero,
   StatGrid,
   ListTable,
+  Pager,
   Modal,
   Confirm,
   StatusPill,
@@ -56,6 +57,8 @@ const FooterManager = () => {
   const [links, setLinks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(10);
 
   // Link form modal
   const [formOpen, setFormOpen] = useState(false);
@@ -389,7 +392,7 @@ const FooterManager = () => {
 
         <ListTable
           columns={columns}
-          rows={links}
+          rows={links.slice((page - 1) * perPage, page * perPage)}
           rowKey={(r) => r.id}
           loading={loading}
           error={error}
@@ -397,6 +400,19 @@ const FooterManager = () => {
           empty={EMPTY_TABLE}
           initialSort={{ key: "id", dir: "asc" }}
         />
+
+        {!loading && !error && links.length > 0 && (
+          <Pager
+            total={links.length}
+            page={Math.min(page, Math.max(1, Math.ceil(links.length / perPage)))}
+            onPage={setPage}
+            perPage={perPage}
+            onPerPage={(n) => {
+              setPerPage(n);
+              setPage(1);
+            }}
+          />
+        )}
       </div>
 
       {/* ── Link form modal ── */}

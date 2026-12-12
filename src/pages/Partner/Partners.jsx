@@ -24,6 +24,7 @@ import {
   StatGrid,
   Toolbar,
   ListTable,
+  Pager,
   Modal,
   Confirm,
   StatusPill,
@@ -62,6 +63,8 @@ const Partners = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(10);
   const [formOpen, setFormOpen] = useState(false);
   const [formId, setFormId] = useState(null);
   const [form, setForm] = useState(emptyForm);
@@ -211,6 +214,10 @@ const Partners = () => {
         .some((f) => String(f).toLowerCase().includes(s))
     );
   }, [rows, dq]);
+
+  const pages = Math.max(1, Math.ceil(filtered.length / perPage));
+  const cur = Math.min(page, pages);
+  const slice = filtered.slice((cur - 1) * perPage, cur * perPage);
 
   const stats = useMemo(() => {
     const active = rows.filter((r) => Number(r.is_active) === 1).length;
@@ -368,7 +375,7 @@ const Partners = () => {
 
       <StatGrid stats={stats} />
 
-      <Toolbar search={q} onSearch={setQ} placeholder="Search name or website…" />
+      <Toolbar search={q} onSearch={(v) => { setQ(v); setPage(1); }} placeholder="Search name or website…" />
 
       <div className="lp-panel">
         <div className="lp-panel-head">
@@ -384,7 +391,7 @@ const Partners = () => {
 
         <ListTable
           columns={columns}
-          rows={filtered}
+          rows={slice}
           rowKey={(r) => r.id}
           loading={loading}
           error={error}
@@ -392,6 +399,19 @@ const Partners = () => {
           empty={EMPTY}
           initialSort={{ key: "sort_order", dir: "asc" }}
         />
+
+        {!loading && !error && filtered.length > 0 && (
+          <Pager
+            total={filtered.length}
+            page={cur}
+            onPage={setPage}
+            perPage={perPage}
+            onPerPage={(n) => {
+              setPerPage(n);
+              setPage(1);
+            }}
+          />
+        )}
       </div>
 
       <Modal

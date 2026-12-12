@@ -28,12 +28,12 @@ export const updateProfileApi = (formData) =>
 export const changePasswordApi = (payload) =>
   API.put(AUTH.CHANGE_PASSWORD, payload);
 
-export const getOwnerApi = () => API.get(USER.GET_OWNER);
-export const getBrokerApi = () => API.get(USER.GET_BROKER);
-export const getDeveloperApi = () => API.get(USER.GET_DEVELOPER);
-export const getBuyerApi = () => API.get(USER.GET_BUYER);
+export const getOwnerApi = (params) => API.get(USER.GET_OWNER, { params });
+export const getBrokerApi = (params) => API.get(USER.GET_BROKER, { params });
+export const getDeveloperApi = (params) => API.get(USER.GET_DEVELOPER, { params });
+export const getBuyerApi = (params) => API.get(USER.GET_BUYER, { params });
 
-export const getPropertyApi = () => API.get(PROPERTY.GET_ALL);
+export const getPropertyApi = (params) => API.get(PROPERTY.GET_ALL, { params });
 export const getPropertyByIdApi = (id) => API.get(PROPERTY.BY_ID(id));
 // Note 19 — admin top-15 properties ranked by views
 export const getTopViewsApi = () => API.get(PROPERTY.TOP_VIEWS);
@@ -53,27 +53,30 @@ export const getAdminStatsApi = () => API.get(DASHBOARD.ADMIN_STATS);
 export const getLogsApi = (params) => API.get(DASHBOARD.LOGS, { params });
 export const getPropertyStatsApi = () => API.get(DASHBOARD.PROPERTY_STATS);
 
-export const getLeadsApi = () => API.get(LEADS.REQUIREMENTS);
+export const getLeadsApi = (params) => API.get(LEADS.REQUIREMENTS, { params });
 export const createLeadApi = (payload) => API.post(LEADS.REQUIREMENTS, payload);
 export const updateLeadApi = (id, payload) =>
   API.put(LEADS.REQUIREMENT_BY_ID(id), payload);
 export const deleteLeadApi = (id) => API.delete(LEADS.REQUIREMENT_BY_ID(id));
-export const getAllInterestsApi = () => API.get(LEADS.INTERESTS);
+export const getAllInterestsApi = (params) =>
+  API.get(LEADS.INTERESTS, { params });
 
 // Combined lead feed — ?view=account|property
-export const getAllLeadsApi = (view = "account") =>
-  API.get(LEADS.ALL, { params: { view } });
+export const getAllLeadsApi = (view = "account", params) =>
+  API.get(LEADS.ALL, { params: { view, ...params } });
 
 // Newsletter subscribers
-export const getNewsletterApi = () => API.get(LEADS.NEWSLETTER);
+export const getNewsletterApi = (params) =>
+  API.get(LEADS.NEWSLETTER, { params });
 export const deleteNewsletterApi = (id) =>
   API.delete(LEADS.NEWSLETTER_BY_ID(id));
 
 // Contact / inquiry inbox (footer + contact form)
-export const getContactMessagesApi = () => API.get(CONTACT.LIST);
+export const getContactMessagesApi = (params) =>
+  API.get(CONTACT.LIST, { params });
 
 // Loan applications (view-only list)
-export const getLoansApi = () => API.get(LOANS.LIST);
+export const getLoansApi = (params) => API.get(LOANS.LIST, { params });
 
 // Partner developers (dynamic logo marquee)
 export const getPartnersAdminApi = () => API.get(PARTNERS.ADMIN);

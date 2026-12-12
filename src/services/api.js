@@ -3,6 +3,7 @@ import axios from "axios";
 // Base URL from .env
 const API = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL,
+  timeout: 15000,
   headers: {
     "Content-Type": "application/json",
   },
@@ -25,8 +26,13 @@ API.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      localStorage.clear();
-      window.location.href = "/";
+      // On the login page, let Login.jsx show its own error —
+      // a reload here would wipe the form without any message.
+      if (window.location.pathname !== "/") {
+        sessionStorage.setItem("auth_expired", "1");
+        localStorage.clear();
+        window.location.href = "/";
+      }
     }
     return Promise.reject(error);
   }

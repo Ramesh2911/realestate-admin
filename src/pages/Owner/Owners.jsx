@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   FaUsers,
   FaHome,
@@ -17,6 +18,7 @@ import {
   Modal,
   Avatar,
 } from "../../components/ListUI";
+import AccountPropertiesPeek from "../../components/AccountPropertiesPeek";
 import { useDebounced, fmtNum, downloadCsv } from "../../utils/list";
 
 const EMPTY = {
@@ -25,7 +27,9 @@ const EMPTY = {
 };
 
 const Owners = () => {
+  const navigate = useNavigate();
   const [owners, setOwners] = useState([]);
+  const [meta, setMeta] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [q, setQ] = useState("");
@@ -36,16 +40,25 @@ const Owners = () => {
 
   const loadData = useCallback(async () => {
     setError(null);
+    setLoading(true);
     try {
-      const res = await getOwnerApi();
-      const data = res?.data?.data || res || [];
-      setOwners(Array.isArray(data) ? data : []);
+      const params = { page, limit: perPage };
+      const term = dq.trim();
+      if (term) params.search = term;
+      const res = await getOwnerApi(params);
+      const data = res?.data?.data;
+      if (data && Array.isArray(data.rows)) {
+        setOwners(data.rows);
+        if (data.meta) setMeta(data.meta);
+      } else {
+        setOwners(Array.isArray(data) ? data : []);
+      }
     } catch (err) {
       setError(err?.message || "Unable to load owners. Please try again.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [page, perPage, dq]);
 
   useEffect(() => {
     loadData();
@@ -61,17 +74,17 @@ const Owners = () => {
     setPage(1);
   };
 
-  const filtered = useMemo(() => {
-    const s = dq.trim().toLowerCase();
-    if (!s) return owners;
-    return owners.filter((o) =>
-      [o.full_name, o.email, o.phone, `own-${o.id}`, String(o.id)]
-        .filter(Boolean)
-        .some((f) => String(f).toLowerCase().includes(s))
-    );
-  }, [owners, dq]);
+  const filtered = owners;
 
   const stats = useMemo(() => {
+    if (meta) {
+      const without = Math.max(0, meta.total - meta.withListings);
+      return [
+        { label: "Registered Owners", value: fmtNum(meta.total), icon: FaUsers, tone: "blue" },
+        { label: "Listed Units", value: fmtNum(meta.units), sub: "across the marketplace", icon: FaHome, tone: "green" },
+        { label: "Owners With Listings", value: fmtNum(meta.withListings), sub: `${without} without listings`, icon: FaBuilding, tone: "slate" },
+      ];
+    }
     const units = owners.reduce(
       (acc, o) => acc + (parseInt(o.total_properties, 10) || 0),
       0
@@ -84,7 +97,7 @@ const Owners = () => {
       { label: "Listed Units", value: fmtNum(units), sub: "across the marketplace", icon: FaHome, tone: "green" },
       { label: "Owners With Listings", value: fmtNum(withListings), sub: `${owners.length - withListings} without listings`, icon: FaBuilding, tone: "slate" },
     ];
-  }, [owners]);
+  }, [meta, owners]);
 
   const columns = [
     {
@@ -125,10 +138,15 @@ const Owners = () => {
       sortValue: (r) => parseInt(r.total_properties, 10) || 0,
       align: "right",
       cell: (r) => (
-        <span className="lp-status tone-blue">
+        <button
+          type="button"
+          className="lp-status tone-blue lp-link-chip"
+          title={`View properties posted by ${r.full_name || `owner #${r.id}`}`}
+          onClick={() => navigate(`/properties?owner=${r.id}`)}
+        >
           <FaHome size={10} />
           {fmtNum(r.total_properties || 0)} listed
-        </span>
+        </button>
       ),
     },
     {
@@ -150,22 +168,38 @@ const Owners = () => {
     },
   ];
 
-  const pages = Math.max(1, Math.ceil(filtered.length / perPage));
+  const total = meta ? meta.total : filtered.length;
+  const pages = Math.max(1, Math.ceil(total / perPage));
   const cur = Math.min(page, pages);
-  const slice = filtered.slice((cur - 1) * perPage, cur * perPage);
+  const slice = filtered;
 
-  const exportCsv = () => {
-    downloadCsv(
-      `owners-${new Date().toISOString().slice(0, 10)}.csv`,
-      filtered,
-      [
-        { label: "Owner ID", value: (r) => `OWN-${r.id}` },
-        { label: "Name", value: (r) => r.full_name || "" },
-        { label: "Email", value: (r) => r.email || "" },
-        { label: "Phone", value: (r) => r.phone || "" },
-        { label: "Properties", value: (r) => r.total_properties || 0 },
-      ]
-    );
+  const exportCsv = async () => {
+    try {
+      const params = { page: 1, limit: 5000 };
+      const term = dq.trim();
+      if (term) params.search = term;
+      const res = await getOwnerApi(params);
+      const data = res?.data?.data;
+      const rows =
+        data && Array.isArray(data.rows)
+          ? data.rows
+          : Array.isArray(data)
+            ? data
+            : [];
+      downloadCsv(
+        `owners-${new Date().toISOString().slice(0, 10)}.csv`,
+        rows,
+        [
+          { label: "Owner ID", value: (r) => `OWN-${r.id}` },
+          { label: "Name", value: (r) => r.full_name || "" },
+          { label: "Email", value: (r) => r.email || "" },
+          { label: "Phone", value: (r) => r.phone || "" },
+          { label: "Properties", value: (r) => r.total_properties || 0 },
+        ]
+      );
+    } catch {
+      /* export failure surfaces via empty file guard in downloadCsv */
+    }
   };
 
   return (
@@ -214,7 +248,7 @@ const Owners = () => {
             <div className="lp-panel-sub">
               {loading
                 ? "Loading…"
-                : `${fmtNum(filtered.length)} of ${fmtNum(owners.length)} records`}
+                : `${fmtNum(total)} records${q ? " matching search" : ""}`}
             </div>
           </div>
         </div>
@@ -230,9 +264,9 @@ const Owners = () => {
           initialSort={{ key: "full_name", dir: "asc" }}
         />
 
-        {!loading && !error && filtered.length > 0 && (
+        {!loading && !error && total > 0 && (
           <Pager
-            total={filtered.length}
+            total={total}
             page={cur}
             onPage={setPage}
             perPage={perPage}
@@ -275,6 +309,7 @@ const Owners = () => {
                 <div className="v">Property Owner</div>
               </div>
             </div>
+            <AccountPropertiesPeek userId={view.id} />
           </>
         )}
       </Modal>

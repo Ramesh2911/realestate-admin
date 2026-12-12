@@ -87,21 +87,26 @@ const Sidebar = ({
     );
     if (!sources.length) return undefined;
     let alive = true;
-    Promise.allSettled(sources.map((s) => s.load())).then((results) => {
-      if (!alive) return;
-      const next = {};
-      results.forEach((r, idx) => {
-        if (r.status !== "fulfilled") return;
-        const body = r.value?.data;
-        const list = Array.isArray(body?.data)
-          ? body.data
-          : Array.isArray(body)
-            ? body
-            : null;
-        if (Array.isArray(list)) next[sources[idx].key] = list.length;
-      });
-      setCounts(next);
-    });
+    Promise.allSettled(sources.map((s) => s.load({ page: 1, limit: 1 }))).then(
+      (results) => {
+        if (!alive) return;
+        const next = {};
+        results.forEach((r, idx) => {
+          if (r.status !== "fulfilled") return;
+          const body = r.value?.data;
+          const data = body?.data;
+          // Paginated endpoints return { rows, meta } — read meta.total so the
+          // badge never downloads the whole list just to count it.
+          if (data && Array.isArray(data.rows)) {
+            next[sources[idx].key] = Number(data.meta?.total) || data.rows.length;
+            return;
+          }
+          const list = Array.isArray(data) ? data : Array.isArray(body) ? body : null;
+          if (Array.isArray(list)) next[sources[idx].key] = list.length;
+        });
+        setCounts(next);
+      }
+    );
     return () => {
       alive = false;
     };

@@ -24,6 +24,7 @@ import {
   StatGrid,
   Toolbar,
   ListTable,
+  Pager,
   Modal,
   Confirm,
   StatusPill,
@@ -77,6 +78,8 @@ const BlogManager = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(10);
   const [formOpen, setFormOpen] = useState(false);
   const [formId, setFormId] = useState(null);
   const [form, setForm] = useState(emptyForm);
@@ -238,6 +241,10 @@ const BlogManager = () => {
     );
   }, [posts, dq]);
 
+  const pages = Math.max(1, Math.ceil(filtered.length / perPage));
+  const cur = Math.min(page, pages);
+  const slice = filtered.slice((cur - 1) * perPage, cur * perPage);
+
   const stats = useMemo(() => {
     const published = posts.filter((r) => Number(r.status) === 1).length;
     const tags = new Set(posts.map((r) => r.tag).filter(Boolean)).size;
@@ -359,7 +366,7 @@ const BlogManager = () => {
 
       <Toolbar
         search={q}
-        onSearch={setQ}
+        onSearch={(v) => { setQ(v); setPage(1); }}
         placeholder="Search title, tag or excerpt…"
       />
 
@@ -375,7 +382,7 @@ const BlogManager = () => {
 
         <ListTable
           columns={columns}
-          rows={filtered}
+          rows={slice}
           rowKey={(r) => r.id}
           loading={loading}
           error={error}
@@ -383,6 +390,19 @@ const BlogManager = () => {
           empty={EMPTY}
           initialSort={{ key: "post_date", dir: "desc" }}
         />
+
+        {!loading && !error && filtered.length > 0 && (
+          <Pager
+            total={filtered.length}
+            page={cur}
+            onPage={setPage}
+            perPage={perPage}
+            onPerPage={(n) => {
+              setPerPage(n);
+              setPage(1);
+            }}
+          />
+        )}
       </div>
 
       <Modal
