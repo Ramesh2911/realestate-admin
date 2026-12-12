@@ -23,7 +23,6 @@ const buildPath = (item) => {
   if (item?.path) return item.path;
   if (item?.link) return item.link;
   const ref = String(item?.reference_type || "").toUpperCase();
-  const refId = item?.reference_id;
   if (ref === "PROPERTY") return "/properties";
   if (ref === "ENQUIRY" || ref === "INTEREST") return "/leads";
   if (ref === "SITE_VISIT") return "/site-visits";

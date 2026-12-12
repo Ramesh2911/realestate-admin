@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import {
   FaBuilding,
@@ -41,6 +41,7 @@ import {
   rejectPropertyApi,
   deletePropertyApi,
   makeFeaturedApi,
+  getOwnerApi,
 } from "../../services/auth.api";
 import PropertyEditModal from "./PropertyEditModal";
 import {
@@ -127,12 +128,16 @@ const initialsOf = (name) => {
 
 const AllProperties = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [properties, setProperties] = useState([]);
+  const [meta, setMeta] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
   const [city, setCity] = useState("all");
+  const [owner, setOwner] = useState("");
+  const [owners, setOwners] = useState([]);
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(10);
   const [view, setView] = useState(null);
@@ -143,30 +148,70 @@ const AllProperties = () => {
   const [editId, setEditId] = useState(null);
   const dq = useDebounced(q, 300);
 
-  const roleId = useMemo(
-    () =>
-      Number(
+  // Account drill-down: /properties?owner=<user_id> (from Owners/Brokers/…)
+  useEffect(() => {
+    const o = searchParams.get("owner");
+    if (o) setOwner(o);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Owner dropdown options (accounts that have posted properties)
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = await getOwnerApi({ page: 1, limit: 500 });
+        const data = res?.data?.data;
+        const rows = data && Array.isArray(data.rows) ? data.rows : [];
+        if (alive) setOwners(rows);
+      } catch {
+        /* dropdown stays empty — filter still works via ?owner= */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const roleId = useMemo(() => {
+    try {
+      return Number(
         JSON.parse(localStorage.getItem("user") || "{}").role_id ?? NaN
-      ),
-    []
-  );
+      );
+    } catch {
+      return NaN;
+    }
+  }, []);
 
   const loadData = useCallback(async () => {
     setError(null);
+    setLoading(true);
     try {
-      const response = await getPropertyApi();
-      const data = response?.data?.data || response?.data || response || [];
-      const fresh = Array.isArray(data) ? data : [];
-      setProperties(fresh);
-      setView((prev) =>
-        prev ? fresh.find((x) => x.id === prev.id) || prev : null
-      );
+      const params = { page, limit: perPage };
+      const term = dq.trim();
+      if (term) params.search = term;
+      if (status !== "all") params.status = status;
+      if (city !== "all") params.city = city;
+      if (owner) params.user_id = owner;
+      const response = await getPropertyApi(params);
+      const data = response?.data?.data;
+      if (data && Array.isArray(data.rows)) {
+        const fresh = data.rows;
+        setProperties(fresh);
+        if (data.meta) setMeta(data.meta);
+        setView((prev) =>
+          prev ? fresh.find((x) => x.id === prev.id) || prev : null
+        );
+      } else {
+        const legacy = Array.isArray(data) ? data : [];
+        setProperties(legacy);
+      }
     } catch (err) {
       setError(err?.message || "Unable to load properties. Please try again.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [page, perPage, dq, status, city, owner]);
 
   useEffect(() => {
     loadData();
@@ -192,35 +237,38 @@ const AllProperties = () => {
     setPage(1);
   };
 
-  const filtered = useMemo(() => {
-    const s = dq.trim().toLowerCase();
-    return properties.filter((p) => {
-      if (status !== "all" && statusGroup(statusOf(p)) !== status) return false;
-      if (city !== "all" && (p.city || "") !== city) return false;
-      if (!s) return true;
-      return [
-        p.property_title || p.title,
-        p.city,
-        p.state,
-        p.address,
-        p.property_type,
-        `prop-${p.id}`,
-        String(p.id),
-      ]
-        .filter(Boolean)
-        .some((f) => String(f).toLowerCase().includes(s));
-    });
-  }, [properties, dq, status, city]);
+  const onOwner = (v) => {
+    setOwner(v);
+    setPage(1);
+    const next = new URLSearchParams(searchParams);
+    if (v) next.set("owner", v);
+    else next.delete("owner");
+    setSearchParams(next, { replace: true });
+  };
 
-  const cities = useMemo(
-    () =>
-      Array.from(
-        new Set(properties.map((p) => p.city).filter(Boolean))
-      ).sort((a, b) => a.localeCompare(b)),
-    [properties]
-  );
+  // Server handles search/status/city/owner filtering + pagination now —
+  // `properties` holds only the current page of matching rows.
+  const filtered = properties;
+
+  const cities = useMemo(() => {
+    if (meta?.cities) return meta.cities;
+    return Array.from(
+      new Set(properties.map((p) => p.city).filter(Boolean))
+    ).sort((a, b) => a.localeCompare(b));
+  }, [meta, properties]);
 
   const stats = useMemo(() => {
+    if (meta) {
+      const pct = meta.total
+        ? Math.round((meta.approved / meta.total) * 100)
+        : 0;
+      return [
+        { label: "Tracked Assets", value: fmtNum(meta.total), icon: FaBuilding, tone: "blue" },
+        { label: "Approved & Live", value: fmtNum(meta.approved), sub: `${pct}% of portfolio`, icon: FaCheckCircle, tone: "green" },
+        { label: "Pending Review", value: fmtNum(meta.pending), sub: "awaiting verification", icon: FaClock, tone: "amber" },
+        { label: "Portfolio Value", value: formatCr(meta.value), sub: "sum of listed prices", icon: FaRupeeSign, tone: "slate" },
+      ];
+    }
     const approved = properties.filter(
       (p) => statusGroup(statusOf(p)) === "Approved"
     ).length;
@@ -240,9 +288,17 @@ const AllProperties = () => {
       { label: "Pending Review", value: fmtNum(pending), sub: "awaiting verification", icon: FaClock, tone: "amber" },
       { label: "Portfolio Value", value: formatCr(value), sub: "sum of listed prices", icon: FaRupeeSign, tone: "slate" },
     ];
-  }, [properties]);
+  }, [meta, properties]);
 
   const pills = useMemo(() => {
+    if (meta) {
+      return [
+        { key: "all", label: "All", count: meta.total },
+        { key: "Approved", label: "Approved", count: meta.approved },
+        { key: "Pending", label: "Pending", count: meta.pending },
+        { key: "Rejected", label: "Rejected", count: meta.rejected },
+      ];
+    }
     const approved = properties.filter(
       (p) => statusGroup(statusOf(p)) === "Approved"
     ).length;
@@ -255,7 +311,7 @@ const AllProperties = () => {
       { key: "Pending", label: "Pending", count: pending },
       { key: "Rejected", label: "Rejected", count: properties.length - approved - pending },
     ];
-  }, [properties]);
+  }, [meta, properties]);
 
   const isReviewed = useCallback(
     (row) => {
@@ -550,6 +606,25 @@ const AllProperties = () => {
       ),
     },
     {
+      key: "poster_name",
+      label: "Posted By",
+      sortable: true,
+      sortValue: (r) => r.poster_name || "",
+      cell: (r) =>
+        r.poster_name ? (
+          <div style={{ minWidth: 0 }}>
+            <div className="lp-user-name" title={r.poster_name}>
+              {r.poster_name}
+            </div>
+            <div className="lp-cell-sub lp-nowrap">
+              {r.poster_role || r.poster_phone || "—"}
+            </div>
+          </div>
+        ) : (
+          <span style={{ color: "#94a3b8" }}>Direct</span>
+        ),
+    },
+    {
       key: "price",
       label: "Valuation",
       sortable: true,
@@ -685,30 +760,51 @@ const AllProperties = () => {
     },
   ];
 
-  const pages = Math.max(1, Math.ceil(filtered.length / perPage));
+  const total = meta ? meta.total : filtered.length;
+  const pages = Math.max(1, Math.ceil(total / perPage));
   const cur = Math.min(page, pages);
-  const slice = filtered.slice((cur - 1) * perPage, cur * perPage);
+  const slice = filtered;
 
-  const exportCsv = () => {
-    downloadCsv(
-      `properties-${new Date().toISOString().slice(0, 10)}.csv`,
-      filtered,
-      [
-        { label: "Property ID", value: (r) => `PROP-${r.id}` },
-        { label: "Title", value: (r) => r.property_title || r.title || "" },
-        { label: "Type", value: (r) => r.property_type || "" },
-        { label: "City", value: (r) => r.city || "" },
-        { label: "Address", value: (r) => r.address || "" },
-        { label: "Price", value: (r) => r.price || 0 },
-        { label: "Status", value: (r) => statusOf(r) },
-        { label: "Admin A", value: (r) => r.admin_a_status || "Pending" },
-        { label: "Admin B", value: (r) => r.admin_b_status || "Pending" },
-        { label: "Super Admin", value: (r) => r.super_admin_status || "Pending" },
-      ]
-    );
+  const exportCsv = async () => {
+    try {
+      const params = { page: 1, limit: 5000 };
+      const term = dq.trim();
+      if (term) params.search = term;
+      if (status !== "all") params.status = status;
+      if (city !== "all") params.city = city;
+      if (owner) params.user_id = owner;
+      const res = await getPropertyApi(params);
+      const data = res?.data?.data;
+      const rows =
+        data && Array.isArray(data.rows)
+          ? data.rows
+          : Array.isArray(data)
+            ? data
+            : [];
+      downloadCsv(
+        `properties-${new Date().toISOString().slice(0, 10)}.csv`,
+        rows,
+        [
+          { label: "Property ID", value: (r) => `PROP-${r.id}` },
+          { label: "Title", value: (r) => r.property_title || r.title || "" },
+          { label: "Type", value: (r) => r.property_type || "" },
+          { label: "City", value: (r) => r.city || "" },
+          { label: "Address", value: (r) => r.address || "" },
+          { label: "Price", value: (r) => r.price || 0 },
+          { label: "Posted By", value: (r) => r.poster_name || "" },
+          { label: "Status", value: (r) => statusOf(r) },
+          { label: "Admin A", value: (r) => r.admin_a_status || "Pending" },
+          { label: "Admin B", value: (r) => r.admin_b_status || "Pending" },
+          { label: "Super Admin", value: (r) => r.super_admin_status || "Pending" },
+        ]
+      );
+    } catch {
+      toast.error("Could not export properties.");
+    }
   };
 
-  const filtersActive = q !== "" || status !== "all" || city !== "all";
+  const filtersActive =
+    q !== "" || status !== "all" || city !== "all" || owner !== "";
 
   return (
     <div className="lp-page">
@@ -759,19 +855,44 @@ const AllProperties = () => {
         activePill={status}
         onPill={onStatus}
         filters={
-          <select
-            className="lp-select"
-            value={city}
-            onChange={(e) => onCity(e.target.value)}
-            aria-label="Filter by city"
-          >
-            <option value="all">All cities</option>
-            {cities.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
+          <>
+            <select
+              className="lp-select"
+              value={city}
+              onChange={(e) => onCity(e.target.value)}
+              aria-label="Filter by city"
+            >
+              <option value="all">All cities</option>
+              {cities.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+            <select
+              className="lp-select"
+              value={
+                owner && !owners.some((o) => String(o.id) === String(owner))
+                  ? "__owner_missing__"
+                  : owner
+              }
+              onChange={(e) => onOwner(e.target.value)}
+              aria-label="Filter by account (poster)"
+            >
+              <option value="">All accounts</option>
+              {owners.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.full_name || o.email || `Owner #${o.id}`}
+                </option>
+              ))}
+              {owner &&
+                !owners.some((o) => String(o.id) === String(owner)) && (
+                  <option value="__owner_missing__" disabled>
+                    {`Owner #${owner}`}
+                  </option>
+                )}
+            </select>
+          </>
         }
         activeCount={filtersActive ? "Filters active" : ""}
         onClear={
@@ -780,7 +901,11 @@ const AllProperties = () => {
                 setQ("");
                 setStatus("all");
                 setCity("all");
+                setOwner("");
                 setPage(1);
+                const next = new URLSearchParams(searchParams);
+                next.delete("owner");
+                setSearchParams(next, { replace: true });
               }
             : null
         }
@@ -793,7 +918,9 @@ const AllProperties = () => {
             <div className="lp-panel-sub">
               {loading
                 ? "Loading…"
-                : `${fmtNum(filtered.length)} of ${fmtNum(properties.length)} listings`}
+                : `${fmtNum(total)} listings${
+                    filtersActive ? " matching filters" : ""
+                  }`}
             </div>
           </div>
         </div>
@@ -809,9 +936,9 @@ const AllProperties = () => {
           initialSort={{ key: "id", dir: "desc" }}
         />
 
-        {!loading && !error && filtered.length > 0 && (
+        {!loading && !error && total > 0 && (
           <Pager
-            total={filtered.length}
+            total={total}
             page={cur}
             onPage={setPage}
             perPage={perPage}

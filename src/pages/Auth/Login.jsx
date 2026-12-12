@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import logo from "../../assets/logo.png";
 import "./Login.css";
 import { useNavigate } from "react-router-dom";
@@ -14,6 +14,13 @@ export default function Login() {
   const [mobileError, setMobileError] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (sessionStorage.getItem("auth_expired") === "1") {
+      sessionStorage.removeItem("auth_expired");
+      toast.error("Session expired. Please sign in again.");
+    }
+  }, []);
 
 
   const validate = () => {

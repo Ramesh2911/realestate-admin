@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   FaUsers,
   FaCheckCircle,
@@ -16,6 +17,7 @@ import {
   Modal,
   Avatar,
 } from "../../components/ListUI";
+import AccountPropertiesPeek from "../../components/AccountPropertiesPeek";
 import { useDebounced, fmtNum, downloadCsv } from "../../utils/list";
 
 const EMPTY = {
@@ -24,7 +26,9 @@ const EMPTY = {
 };
 
 const Buyers = () => {
+  const navigate = useNavigate();
   const [buyers, setBuyers] = useState([]);
+  const [meta, setMeta] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [q, setQ] = useState("");
@@ -35,16 +39,25 @@ const Buyers = () => {
 
   const loadData = useCallback(async () => {
     setError(null);
+    setLoading(true);
     try {
-      const res = await getBuyerApi();
-      const data = res?.data?.data || res || [];
-      setBuyers(Array.isArray(data) ? data : []);
+      const params = { page, limit: perPage };
+      const term = dq.trim();
+      if (term) params.search = term;
+      const res = await getBuyerApi(params);
+      const data = res?.data?.data;
+      if (data && Array.isArray(data.rows)) {
+        setBuyers(data.rows);
+        if (data.meta) setMeta(data.meta);
+      } else {
+        setBuyers(Array.isArray(data) ? data : []);
+      }
     } catch (err) {
       setError(err?.message || "Unable to load buyers. Please try again.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [page, perPage, dq]);
 
   useEffect(() => {
     loadData();
@@ -60,17 +73,17 @@ const Buyers = () => {
     setPage(1);
   };
 
-  const filtered = useMemo(() => {
-    const s = dq.trim().toLowerCase();
-    if (!s) return buyers;
-    return buyers.filter((b) =>
-      [b.full_name, b.email, b.phone, `buy-${b.id}`, String(b.id)]
-        .filter(Boolean)
-        .some((f) => String(f).toLowerCase().includes(s))
-    );
-  }, [buyers, dq]);
+  const filtered = buyers;
 
   const stats = useMemo(() => {
+    if (meta) {
+      const without = Math.max(0, meta.total - meta.withListings);
+      return [
+        { label: "Registered Buyers", value: fmtNum(meta.total), icon: FaUsers, tone: "blue" },
+        { label: "Interested Assets", value: fmtNum(meta.units), sub: "total buyer interests", icon: FaCheckCircle, tone: "green" },
+        { label: "Active Buyers", value: fmtNum(meta.withListings), sub: `${without} with no activity`, icon: FaUsers, tone: "slate" },
+      ];
+    }
     const interested = buyers.reduce(
       (acc, b) => acc + (parseInt(b.total_properties, 10) || 0),
       0
@@ -83,7 +96,7 @@ const Buyers = () => {
       { label: "Interested Assets", value: fmtNum(interested), sub: "total buyer interests", icon: FaCheckCircle, tone: "green" },
       { label: "Active Buyers", value: fmtNum(active), sub: `${buyers.length - active} with no activity`, icon: FaUsers, tone: "slate" },
     ];
-  }, [buyers]);
+  }, [meta, buyers]);
 
   const columns = [
     {
@@ -124,10 +137,15 @@ const Buyers = () => {
       sortValue: (r) => parseInt(r.total_properties, 10) || 0,
       align: "right",
       cell: (r) => (
-        <span className="lp-status tone-blue">
+        <button
+          type="button"
+          className="lp-status tone-blue lp-link-chip"
+          title={`View properties posted by ${r.full_name || `buyer #${r.id}`}`}
+          onClick={() => navigate(`/properties?owner=${r.id}`)}
+        >
           <FaCheckCircle size={10} />
           {fmtNum(r.total_properties || 0)} assets
-        </span>
+        </button>
       ),
     },
     {
@@ -149,22 +167,38 @@ const Buyers = () => {
     },
   ];
 
-  const pages = Math.max(1, Math.ceil(filtered.length / perPage));
+  const total = meta ? meta.total : filtered.length;
+  const pages = Math.max(1, Math.ceil(total / perPage));
   const cur = Math.min(page, pages);
-  const slice = filtered.slice((cur - 1) * perPage, cur * perPage);
+  const slice = filtered;
 
-  const exportCsv = () => {
-    downloadCsv(
-      `buyers-${new Date().toISOString().slice(0, 10)}.csv`,
-      filtered,
-      [
-        { label: "Buyer ID", value: (r) => `BUY-${r.id}` },
-        { label: "Name", value: (r) => r.full_name || "" },
-        { label: "Email", value: (r) => r.email || "" },
-        { label: "Phone", value: (r) => r.phone || "" },
-        { label: "Interests", value: (r) => r.total_properties || 0 },
-      ]
-    );
+  const exportCsv = async () => {
+    try {
+      const params = { page: 1, limit: 5000 };
+      const term = dq.trim();
+      if (term) params.search = term;
+      const res = await getBuyerApi(params);
+      const data = res?.data?.data;
+      const rows =
+        data && Array.isArray(data.rows)
+          ? data.rows
+          : Array.isArray(data)
+            ? data
+            : [];
+      downloadCsv(
+        `buyers-${new Date().toISOString().slice(0, 10)}.csv`,
+        rows,
+        [
+          { label: "Buyer ID", value: (r) => `BUY-${r.id}` },
+          { label: "Name", value: (r) => r.full_name || "" },
+          { label: "Email", value: (r) => r.email || "" },
+          { label: "Phone", value: (r) => r.phone || "" },
+          { label: "Interests", value: (r) => r.total_properties || 0 },
+        ]
+      );
+    } catch {
+      /* export failure surfaces via empty file guard in downloadCsv */
+    }
   };
 
   return (
@@ -213,7 +247,7 @@ const Buyers = () => {
             <div className="lp-panel-sub">
               {loading
                 ? "Loading…"
-                : `${fmtNum(filtered.length)} of ${fmtNum(buyers.length)} records`}
+                : `${fmtNum(total)} records${q ? " matching search" : ""}`}
             </div>
           </div>
         </div>
@@ -229,9 +263,9 @@ const Buyers = () => {
           initialSort={{ key: "full_name", dir: "asc" }}
         />
 
-        {!loading && !error && filtered.length > 0 && (
+        {!loading && !error && total > 0 && (
           <Pager
-            total={filtered.length}
+            total={total}
             page={cur}
             onPage={setPage}
             perPage={perPage}
@@ -274,6 +308,7 @@ const Buyers = () => {
                 <div className="v">Buyer</div>
               </div>
             </div>
+            <AccountPropertiesPeek userId={view.id} />
           </>
         )}
       </Modal>
