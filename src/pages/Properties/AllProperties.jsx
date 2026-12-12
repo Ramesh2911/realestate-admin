@@ -16,6 +16,23 @@ import {
   FaPlus,
   FaStar,
   FaEdit,
+  FaPhone,
+  FaCopy,
+  FaFire,
+  FaBed,
+  FaBath,
+  FaCar,
+  FaCouch,
+  FaKey,
+  FaHardHat,
+  FaCalendarAlt,
+  FaDoorOpen,
+  FaImages,
+  FaLayerGroup,
+  FaShieldAlt,
+  FaExternalLinkAlt,
+  FaChevronLeft,
+  FaChevronRight,
 } from "react-icons/fa";
 import {
   getPropertyApi,
@@ -87,6 +104,27 @@ const statusTone = (s) => {
   return "amber";
 };
 
+const PUBLIC_SITE = "https://edgemilerealty.tech";
+
+const copyText = async (text, okMsg) => {
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(String(text));
+    toast.success(okMsg);
+  } catch {
+    toast.error("Could not copy to clipboard.");
+  }
+};
+
+const initialsOf = (name) => {
+  const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "?";
+  return parts
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join("");
+};
+
 const AllProperties = () => {
   const navigate = useNavigate();
   const [properties, setProperties] = useState([]);
@@ -99,6 +137,7 @@ const AllProperties = () => {
   const [perPage, setPerPage] = useState(10);
   const [view, setView] = useState(null);
   const [viewLoading, setViewLoading] = useState(false);
+  const [lightbox, setLightbox] = useState(null);
   const [delTarget, setDelTarget] = useState(null);
   const [delBusy, setDelBusy] = useState(false);
   const [editId, setEditId] = useState(null);
@@ -236,6 +275,28 @@ const AllProperties = () => {
     },
     [roleId]
   );
+
+  useEffect(() => {
+    if (!lightbox) return undefined;
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        e.stopImmediatePropagation();
+        setLightbox(null);
+        return;
+      }
+      if (e.key === "ArrowLeft") {
+        setLightbox((l) =>
+          l ? { ...l, index: (l.index - 1 + l.list.length) % l.list.length } : l
+        );
+      } else if (e.key === "ArrowRight") {
+        setLightbox((l) =>
+          l ? { ...l, index: (l.index + 1) % l.list.length } : l
+        );
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [lightbox]);
 
   const openView = async (row) => {
     setView(row);
@@ -764,303 +825,607 @@ const AllProperties = () => {
 
       <Modal
         open={!!view}
-        onClose={() => setView(null)}
-        size="lg"
+        onClose={() => {
+          setView(null);
+          setLightbox(null);
+        }}
+        size="xl"
         title="Property Details"
         sub={view ? `#PROP-${view.id} · full listing record` : ""}
+        footer={
+          view ? (
+            <>
+              <button
+                type="button"
+                className="lp-btn lp-btn-ghost"
+                onClick={() =>
+                  copyText(
+                    `${PUBLIC_SITE}/properties/details/${view.id}`,
+                    "Property link copied."
+                  )
+                }
+              >
+                <FaCopy size={12} />
+                Copy Link
+              </button>
+              <button
+                type="button"
+                className="lp-btn lp-btn-primary"
+                onClick={() => {
+                  setEditId(view.id);
+                  setView(null);
+                }}
+              >
+                <FaEdit size={12} />
+                Edit
+              </button>
+              <button
+                type="button"
+                className="lp-btn lp-btn-danger"
+                onClick={() => {
+                  setDelTarget(view);
+                  setView(null);
+                }}
+              >
+                <FaTrash size={12} />
+                Delete
+              </button>
+            </>
+          ) : null
+        }
       >
-        {view && (
-          <>
-            <div className="lp-detail-head">
-              <div className="lp-detail-title">
-                {view.property_title || view.title || "Untitled Property"}
-              </div>
-              <div className="lp-detail-meta">
-                <span className="where">
-                  <FaMapMarkerAlt size={11} />
-                  {[
-                    view.address,
-                    view.city,
-                    view.state,
-                    view.pincode,
-                  ]
-                    .filter(Boolean)
-                    .join(", ") || "Location N/A"}
-                </span>
-                <StatusPill tone={statusTone(statusOf(view))}>
-                  {statusOf(view)}
-                </StatusPill>
-                {statusOf(view) === "Approved" ? (
-                  <StatusPill tone="green">
-                    <FaCheck size={9} style={{ marginRight: 4 }} />
-                    Verified
-                  </StatusPill>
-                ) : null}
-                {Number(view.featured) ? (
-                  <StatusPill tone="amber">Featured</StatusPill>
-                ) : null}
-                {Number(view.popular) ? (
-                  <StatusPill tone="red">Popular</StatusPill>
-                ) : null}
-                <VerifyChips
-                  superStatus={view.super_admin_status || "Pending"}
-                  adminA={view.admin_a_status || "Pending"}
-                  adminB={view.admin_b_status || "Pending"}
-                />
-              </div>
-              <div className="lp-detail-price">
-                ₹
-                {fmtNum(
-                  Number(String(view.price ?? "").replace(/[^0-9.]/g, "")) || 0
-                )}
-              </div>
-            </div>
+        {view &&
+          (() => {
+            const images = Array.isArray(view.images) ? view.images : [];
+            const price =
+              Number(String(view.price ?? "").replace(/[^0-9.]/g, "")) || 0;
+            const area = Number(view.area) || 0;
+            const psf = area > 0 ? Math.round(price / area) : 0;
+            const addressLine = [
+              view.address,
+              view.city,
+              view.state,
+              view.pincode,
+            ]
+              .filter(Boolean)
+              .join(", ");
+            const fullAddress = [
+              view.address,
+              view.city,
+              view.state,
+              view.country,
+            ]
+              .filter(Boolean)
+              .join(", ");
+            const mapHref =
+              view.latitude && view.longitude
+                ? `https://www.google.com/maps/search/?api=1&query=${view.latitude},${view.longitude}`
+                : addressLine
+                  ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressLine)}`
+                  : null;
+            const posterName = String(view.poster_name || "").trim();
+            const specs = [
+              { icon: FaBed, k: "Bedrooms", v: view.bedroom || "—" },
+              { icon: FaBath, k: "Bathrooms", v: view.bathroom || "—" },
+              { icon: FaDoorOpen, k: "Balconies", v: view.balcony || "—" },
+              { icon: FaCar, k: "Parking", v: view.parking || "—" },
+              { icon: FaCouch, k: "Furnishing", v: view.furnishing || "—" },
+              { icon: FaKey, k: "Ownership", v: view.ownership || "—" },
+              {
+                icon: FaHardHat,
+                k: "Construction",
+                v: view.construction_status || "—",
+              },
+              {
+                icon: FaCalendarAlt,
+                k: "Possession",
+                v: fmtDate(view.possession_date),
+              },
+            ];
 
-            {viewLoading && (
-              <div className="lp-muted" style={{ fontSize: 12, marginTop: 8 }}>
-                Loading full details…
-              </div>
-            )}
-
-            <div className="lp-profile-grid" style={{ marginTop: 14 }}>
-              <div className="lp-info-card">
-                <div className="k">Posted By</div>
-                <div className="v">
-                  {view.poster_name || "—"}
-                  {view.poster_type ? ` · ${view.poster_type}` : ""}
-                </div>
-              </div>
-              <div className="lp-info-card">
-                <div className="k">Contact Phone</div>
-                <div className="v">
-                  {view.poster_phone ? (
-                    <a
-                      href={`tel:${view.poster_phone}`}
-                      style={{
-                        color: "var(--primary-blue)",
-                        textDecoration: "none",
-                        fontWeight: 700,
-                      }}
-                    >
-                      {view.poster_phone}
-                    </a>
+            return (
+              <>
+                {/* ── Hero cover ── */}
+                <div className="pd-hero">
+                  {images[0] ? (
+                    <img
+                      className="pd-hero-img"
+                      src={resolveImageUrl(images[0])}
+                      alt=""
+                    />
                   ) : (
-                    "—"
+                    <div className="pd-hero-fallback">
+                      <FaBuilding size={40} />
+                    </div>
                   )}
+                  <div className="pd-hero-shade" />
+                  <div className="pd-hero-pills">
+                    <StatusPill tone={statusTone(statusOf(view))}>
+                      {statusOf(view)}
+                    </StatusPill>
+                    {statusOf(view) === "Approved" ? (
+                      <StatusPill tone="green">
+                        <FaCheck size={9} style={{ marginRight: 4 }} />
+                        Verified
+                      </StatusPill>
+                    ) : null}
+                    {Number(view.featured) ? (
+                      <StatusPill tone="amber">Featured</StatusPill>
+                    ) : null}
+                    {Number(view.popular) ? (
+                      <StatusPill tone="red">Popular</StatusPill>
+                    ) : null}
+                    <VerifyChips
+                      superStatus={view.super_admin_status || "Pending"}
+                      adminA={view.admin_a_status || "Pending"}
+                      adminB={view.admin_b_status || "Pending"}
+                    />
+                  </div>
+                  {images.length > 0 ? (
+                    <div className="pd-hero-count">
+                      <FaImages size={10} />
+                      1 / {images.length}
+                    </div>
+                  ) : null}
+                  <div className="pd-hero-bottom">
+                    <div className="pd-hero-info">
+                      <div className="pd-hero-title">
+                        {view.property_title ||
+                          view.title ||
+                          "Untitled Property"}
+                      </div>
+                      <div className="pd-hero-loc">
+                        <FaMapMarkerAlt size={11} />
+                        {addressLine || "Location N/A"}
+                      </div>
+                    </div>
+                    <div className="pd-hero-price">
+                      <span className="pd-hero-amt">₹{fmtNum(price)}</span>
+                      {psf > 0 ? (
+                        <span className="pd-psf">₹{fmtNum(psf)} / sq.ft</span>
+                      ) : null}
+                    </div>
+                  </div>
                 </div>
-              </div>
-              <div className="lp-info-card">
-                <div className="k">List For</div>
-                <div className="v">{view.property_for || "—"}</div>
-              </div>
-              <div className="lp-info-card">
-                <div className="k">Property Type</div>
-                <div className="v">{view.property_type || "—"}</div>
-              </div>
-              <div className="lp-info-card">
-                <div className="k">Category ID</div>
-                <div className="v">
-                  {view.category_id != null && view.category_id !== ""
-                    ? `#${view.category_id}`
-                    : "—"}
-                </div>
-              </div>
-              <div className="lp-info-card">
-                <div className="k">Area</div>
-                <div className="v">
-                  {view.area
-                    ? `${fmtNum(view.area)} ${view.area_unit || "sq.ft"}`
-                    : "—"}
-                </div>
-              </div>
-              <div className="lp-info-card">
-                <div className="k">Configuration</div>
-                <div className="v">
-                  {[
-                    view.bedroom ? `${view.bedroom} bed` : "",
-                    view.bathroom ? `${view.bathroom} bath` : "",
-                    view.balcony ? `${view.balcony} balcony` : "",
-                    view.parking ? `${view.parking} parking` : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" · ") || "—"}
-                </div>
-              </div>
-              <div className="lp-info-card">
-                <div className="k">Furnishing</div>
-                <div className="v">{view.furnishing || "—"}</div>
-              </div>
-              <div className="lp-info-card">
-                <div className="k">Ownership</div>
-                <div className="v">{view.ownership || "—"}</div>
-              </div>
-              <div className="lp-info-card">
-                <div className="k">Construction</div>
-                <div className="v">{view.construction_status || "—"}</div>
-              </div>
-              <div className="lp-info-card">
-                <div className="k">Possession Date</div>
-                <div className="v">{fmtDate(view.possession_date)}</div>
-              </div>
-              <div className="lp-info-card">
-                <div className="k">Listed On</div>
-                <div className="v">{fmtDate(view.created_at)}</div>
-              </div>
-              <div className="lp-info-card">
-                <div className="k">Full Address</div>
-                <div className="v">
-                  {[view.address, view.city, view.state, view.country]
-                    .filter(Boolean)
-                    .join(", ") || "—"}
-                </div>
-              </div>
-              <div className="lp-info-card">
-                <div className="k">Pincode</div>
-                <div className="v">{view.pincode || "—"}</div>
-              </div>
-              <div className="lp-info-card">
-                <div className="k">Views</div>
-                <div className="v">{view.view_count ?? 0}</div>
-              </div>
-              <div className="lp-info-card">
-                <div className="k">Featured</div>
-                <div className="v">
-                  {Number(view.featured)
-                    ? `Yes · pos ${view.featured_order ?? 0}`
-                    : "No"}
-                </div>
-              </div>
-              <div className="lp-info-card">
-                <div className="k">Popular</div>
-                <div className="v">
-                  {Number(view.popular)
-                    ? `Yes · pos ${view.popular_order ?? 0}`
-                    : "No"}
-                </div>
-              </div>
-            </div>
 
-            <div className="lp-desc">
-              <div className="k">Description</div>
-              <p>{view.description || "No description provided."}</p>
-            </div>
-
-            <div className="lp-desc" style={{ marginTop: 12 }}>
-              <div className="k">
-                Gallery Images (
-                {Array.isArray(view.images) ? view.images.length : 0})
-              </div>
-              {Array.isArray(view.images) && view.images.length > 0 ? (
-                <div className="lp-detail-gallery">
-                  {view.images.map((url, i) => (
-                    <a
-                      key={`img-${i}`}
-                      href={resolveImageUrl(url)}
-                      target="_blank"
-                      rel="noreferrer"
-                      title="Open full image"
-                    >
-                      <img src={resolveImageUrl(url)} alt="" />
-                    </a>
-                  ))}
-                </div>
-              ) : (
-                <p>No gallery images uploaded.</p>
-              )}
-            </div>
-
-            <div className="lp-desc" style={{ marginTop: 12 }}>
-              <div className="k">
-                Floor Plans (
-                {Array.isArray(view.floor_plans)
-                  ? view.floor_plans.length
-                  : view.floor_plan_url || view.floor_plan
-                    ? 1
-                    : 0}
-                )
-              </div>
-              {(() => {
-                const plans = Array.isArray(view.floor_plans)
-                  ? view.floor_plans
-                  : view.floor_plan_url
-                    ? [view.floor_plan_url]
-                    : view.floor_plan
-                      ? [`/uploads/property/floor-plans/${view.floor_plan}`]
-                      : [];
-                return plans.length > 0 ? (
-                  <div className="lp-detail-gallery">
-                    {plans.map((url, i) => (
-                      <a
-                        key={`fp-${i}`}
-                        href={resolveImageUrl(url)}
-                        target="_blank"
-                        rel="noreferrer"
-                        title="Open floor plan"
+                {/* ── Thumbnail strip ── */}
+                {images.length > 0 ? (
+                  <div className="pd-thumbs">
+                    {images.map((url, i) => (
+                      <button
+                        key={`th-${i}`}
+                        type="button"
+                        className={`pd-thumb ${i === 0 ? "on" : ""}`}
+                        title={`View photo ${i + 1}`}
+                        onClick={() => setLightbox({ list: images, index: i })}
                       >
-                        <img
-                          className="plan"
-                          src={resolveImageUrl(url)}
-                          alt=""
-                        />
-                      </a>
+                        <img src={resolveImageUrl(url)} alt="" />
+                      </button>
                     ))}
                   </div>
-                ) : (
-                  <p>No floor plans uploaded.</p>
-                );
-              })()}
-            </div>
+                ) : null}
 
-            <div className="lp-desc" style={{ marginTop: 12 }}>
-              <div className="k">
-                Amenities (
-                {Array.isArray(view.amenities) ? view.amenities.length : 0})
-              </div>
-              {Array.isArray(view.amenities) && view.amenities.length > 0 ? (
-                <div className="lp-amenity-chips">
-                  {view.amenities.map((a) => (
-                    <span key={a.id ?? a.amenity_id} className="lp-kw">
-                      {a.amenity_name}
-                    </span>
-                  ))}
+                {/* ── Loading skeleton ── */}
+                {viewLoading ? (
+                  <div className="pd-skel">
+                    <div className="lp-skel-row">
+                      <div className="lp-skel circle" />
+                      <div style={{ flex: 1 }}>
+                        <div className="lp-skel w60" />
+                        <div className="lp-skel w40" style={{ marginTop: 8 }} />
+                      </div>
+                    </div>
+                    <div className="lp-skel big" />
+                  </div>
+                ) : null}
+
+                {/* ── Posted By (name + phone) ── */}
+                <div className="pd-poster">
+                  <div className="pd-poster-avatar">
+                    {initialsOf(posterName)}
+                  </div>
+                  <div className="pd-poster-main">
+                    <div className="pd-poster-name">
+                      {posterName || "Unknown poster"}
+                      <span
+                        className={`pd-poster-badge ${String(
+                          view.poster_type || ""
+                        ).toLowerCase()}`}
+                      >
+                        {view.poster_type || "—"}
+                      </span>
+                    </div>
+                    <div className="pd-poster-sub">
+                      Listed {fmtDate(view.created_at)} ·{" "}
+                      {view.property_for || "—"} ·{" "}
+                      {view.property_type || "Property"}
+                    </div>
+                  </div>
+                  <div className="pd-poster-actions">
+                    <a
+                      className="pd-call"
+                      href={
+                        view.poster_phone ? `tel:${view.poster_phone}` : undefined
+                      }
+                      onClick={(e) => {
+                        if (!view.poster_phone) e.preventDefault();
+                      }}
+                    >
+                      <span className="pd-call-ico">
+                        <FaPhone size={12} />
+                      </span>
+                      <span className="pd-call-txt">
+                        <em>Contact phone</em>
+                        <strong>{view.poster_phone || "Not provided"}</strong>
+                      </span>
+                    </a>
+                    <button
+                      type="button"
+                      className="pd-copy-btn"
+                      title="Copy phone number"
+                      onClick={() =>
+                        copyText(view.poster_phone, "Phone number copied.")
+                      }
+                    >
+                      <FaCopy size={13} />
+                    </button>
+                  </div>
                 </div>
-              ) : (
-                <p>No amenities selected.</p>
-              )}
-            </div>
 
-            <div className="lp-verify-rows">
-              <div className="lp-verify-row">
-                <span className="lp-verify-role">Super Admin</span>
-                <StatusPill tone={statusTone(view.super_admin_status || "Pending")}>
-                  {view.super_admin_status || "Pending"}
-                </StatusPill>
-                <span className="lp-verify-note">
-                  {view.super_admin_comment || "No comment recorded."}
-                </span>
-              </div>
-              <div className="lp-verify-row">
-                <span className="lp-verify-role">Admin A</span>
-                <StatusPill tone={statusTone(view.admin_a_status || "Pending")}>
-                  {view.admin_a_status || "Pending"}
-                </StatusPill>
-                <span className="lp-verify-note">
-                  {view.admin_a_comment || "No comment recorded."}
-                </span>
-              </div>
-              <div className="lp-verify-row">
-                <span className="lp-verify-role">Admin B</span>
-                <StatusPill tone={statusTone(view.admin_b_status || "Pending")}>
-                  {view.admin_b_status || "Pending"}
-                </StatusPill>
-                <span className="lp-verify-note">
-                  {view.admin_b_comment || "No comment recorded."}
-                </span>
-              </div>
-            </div>
-          </>
-        )}
+                {/* ── Overview ── */}
+                <div className="pd-section">
+                  <div className="pd-sec-head">
+                    <span className="pd-sec-icon">
+                      <FaRupeeSign />
+                    </span>
+                    <div className="pd-sec-meta">
+                      <h3>Overview</h3>
+                      <p>Valuation, reach &amp; listing flags</p>
+                    </div>
+                  </div>
+                  <div className="pd-sec-body">
+                    <div className="pd-stats">
+                      <div className="pd-stat price">
+                        <span className="pd-stat-k">Listed Price</span>
+                        <span className="pd-stat-v">₹{fmtNum(price)}</span>
+                        {psf > 0 ? (
+                          <span className="pd-stat-s">
+                            ₹{fmtNum(psf)} per sq.ft
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="pd-stat">
+                        <span className="pd-stat-ico tone-blue">
+                          <FaEye />
+                        </span>
+                        <span className="pd-stat-k">Views</span>
+                        <span className="pd-stat-v">{view.view_count ?? 0}</span>
+                      </div>
+                      <div className="pd-stat">
+                        <span className="pd-stat-ico tone-amber">
+                          <FaStar />
+                        </span>
+                        <span className="pd-stat-k">Featured</span>
+                        <span className="pd-stat-v">
+                          {Number(view.featured)
+                            ? `Yes · #${view.featured_order ?? 0}`
+                            : "No"}
+                        </span>
+                      </div>
+                      <div className="pd-stat">
+                        <span className="pd-stat-ico tone-rose">
+                          <FaFire />
+                        </span>
+                        <span className="pd-stat-k">Popular</span>
+                        <span className="pd-stat-v">
+                          {Number(view.popular)
+                            ? `Yes · #${view.popular_order ?? 0}`
+                            : "No"}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="pd-facts">
+                      <div className="pd-fact">
+                        <span className="k">List For</span>
+                        <span className="v">{view.property_for || "—"}</span>
+                      </div>
+                      <div className="pd-fact">
+                        <span className="k">Property Type</span>
+                        <span className="v">{view.property_type || "—"}</span>
+                      </div>
+                      <div className="pd-fact">
+                        <span className="k">Category</span>
+                        <span className="v">
+                          {view.category_id != null && view.category_id !== ""
+                            ? `#${view.category_id}`
+                            : "—"}
+                        </span>
+                      </div>
+                      <div className="pd-fact">
+                        <span className="k">Area</span>
+                        <span className="v">
+                          {view.area
+                            ? `${fmtNum(view.area)} ${view.area_unit || "sq.ft"}`
+                            : "—"}
+                        </span>
+                      </div>
+                      <div className="pd-fact">
+                        <span className="k">Listed On</span>
+                        <span className="v">{fmtDate(view.created_at)}</span>
+                      </div>
+                      <div className="pd-fact">
+                        <span className="k">Last Updated</span>
+                        <span className="v">{fmtDate(view.updated_at)}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* ── Description ── */}
+                <div className="pd-desc">
+                  <div className="k">Description</div>
+                  <p>{view.description || "No description provided."}</p>
+                </div>
+
+                {/* ── Specifications ── */}
+                <div className="pd-section">
+                  <div className="pd-sec-head">
+                    <span className="pd-sec-icon green">
+                      <FaBed />
+                    </span>
+                    <div className="pd-sec-meta">
+                      <h3>Specifications</h3>
+                      <p>Configuration &amp; property attributes</p>
+                    </div>
+                  </div>
+                  <div className="pd-sec-body">
+                    <div className="pd-specs">
+                      {specs.map((s) => (
+                        <div key={s.k} className="pd-spec">
+                          <span className="pd-spec-ico">
+                            <s.icon />
+                          </span>
+                          <span className="pd-spec-k">{s.k}</span>
+                          <span className="pd-spec-v">{s.v}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* ── Location ── */}
+                <div className="pd-section">
+                  <div className="pd-sec-head">
+                    <span className="pd-sec-icon amber">
+                      <FaMapMarkerAlt />
+                    </span>
+                    <div className="pd-sec-meta">
+                      <h3>Location</h3>
+                      <p>Address &amp; directions</p>
+                    </div>
+                  </div>
+                  <div className="pd-sec-body">
+                    <div className="pd-loc">
+                      <div className="pd-loc-addr">{fullAddress || "—"}</div>
+                      <div className="pd-loc-meta">
+                        {view.pincode ? `PIN ${view.pincode}` : "PIN —"}
+                        {view.latitude && view.longitude
+                          ? ` · ${view.latitude}, ${view.longitude}`
+                          : ""}
+                      </div>
+                      {mapHref ? (
+                        <a
+                          className="lp-btn lp-btn-ghost sm"
+                          href={mapHref}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <FaExternalLinkAlt size={11} />
+                          Open in Google Maps
+                        </a>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+
+                {/* ── Floor Plans ── */}
+                <div className="pd-section">
+                  <div className="pd-sec-head">
+                    <span className="pd-sec-icon rose">
+                      <FaLayerGroup />
+                    </span>
+                    <div className="pd-sec-meta">
+                      <h3>Floor Plans</h3>
+                      <p>
+                        {Array.isArray(view.floor_plans)
+                          ? view.floor_plans.length
+                          : view.floor_plan_url || view.floor_plan
+                            ? 1
+                            : 0}{" "}
+                        uploaded
+                      </p>
+                    </div>
+                  </div>
+                  <div className="pd-sec-body">
+                    {(() => {
+                      const plans = Array.isArray(view.floor_plans)
+                        ? view.floor_plans
+                        : view.floor_plan_url
+                          ? [view.floor_plan_url]
+                          : view.floor_plan
+                            ? [
+                                `/uploads/property/floor-plans/${view.floor_plan}`,
+                              ]
+                            : [];
+                      return plans.length > 0 ? (
+                        <div className="pd-gal">
+                          {plans.map((url, i) => (
+                            <button
+                              key={`fp-${i}`}
+                              type="button"
+                              className="pd-gal-btn plan"
+                              title="View floor plan"
+                              onClick={() =>
+                                setLightbox({ list: plans, index: i })
+                              }
+                            >
+                              <img src={resolveImageUrl(url)} alt="" />
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="pd-gal-empty">
+                          No floor plans uploaded.
+                        </div>
+                      );
+                    })()}
+                  </div>
+                </div>
+
+                {/* ── Amenities ── */}
+                <div className="pd-section">
+                  <div className="pd-sec-head">
+                    <span className="pd-sec-icon green">
+                      <FaCheckCircle />
+                    </span>
+                    <div className="pd-sec-meta">
+                      <h3>Amenities</h3>
+                      <p>
+                        {Array.isArray(view.amenities)
+                          ? view.amenities.length
+                          : 0}{" "}
+                        selected
+                      </p>
+                    </div>
+                  </div>
+                  <div className="pd-sec-body">
+                    {Array.isArray(view.amenities) &&
+                    view.amenities.length > 0 ? (
+                      <div className="pd-amen">
+                        {view.amenities.map((a) => (
+                          <span
+                            key={a.id ?? a.amenity_id}
+                            className="pd-amen-chip"
+                          >
+                            <FaCheck size={9} />
+                            {a.amenity_name}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="pd-gal-empty">
+                        No amenities selected.
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* ── Verification ── */}
+                <div className="pd-section">
+                  <div className="pd-sec-head">
+                    <span className="pd-sec-icon slate">
+                      <FaShieldAlt />
+                    </span>
+                    <div className="pd-sec-meta">
+                      <h3>Verification</h3>
+                      <p>Multi-tier review trail</p>
+                    </div>
+                  </div>
+                  <div className="pd-sec-body">
+                    <div className="pd-verify">
+                      <div className="pd-verify-row">
+                        <span className="pd-verify-role">Super Admin</span>
+                        <StatusPill
+                          tone={statusTone(view.super_admin_status || "Pending")}
+                        >
+                          {view.super_admin_status || "Pending"}
+                        </StatusPill>
+                        <span className="pd-verify-note">
+                          {view.super_admin_comment || "No comment recorded."}
+                        </span>
+                      </div>
+                      <div className="pd-verify-row">
+                        <span className="pd-verify-role">Admin A</span>
+                        <StatusPill
+                          tone={statusTone(view.admin_a_status || "Pending")}
+                        >
+                          {view.admin_a_status || "Pending"}
+                        </StatusPill>
+                        <span className="pd-verify-note">
+                          {view.admin_a_comment || "No comment recorded."}
+                        </span>
+                      </div>
+                      <div className="pd-verify-row">
+                        <span className="pd-verify-role">Admin B</span>
+                        <StatusPill
+                          tone={statusTone(view.admin_b_status || "Pending")}
+                        >
+                          {view.admin_b_status || "Pending"}
+                        </StatusPill>
+                        <span className="pd-verify-note">
+                          {view.admin_b_comment || "No comment recorded."}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </>
+            );
+          })()}
       </Modal>
+
+      {/* ── Image lightbox ── */}
+      {lightbox ? (
+        <div className="pd-lb" onClick={() => setLightbox(null)}>
+          <button
+            type="button"
+            className="pd-lb-x"
+            aria-label="Close image viewer"
+            onClick={() => setLightbox(null)}
+          >
+            <FaTimes />
+          </button>
+          <button
+            type="button"
+            className="pd-lb-nav prev"
+            aria-label="Previous image"
+            onClick={(e) => {
+              e.stopPropagation();
+              setLightbox((l) =>
+                l
+                  ? {
+                      ...l,
+                      index: (l.index - 1 + l.list.length) % l.list.length,
+                    }
+                  : l
+              );
+            }}
+          >
+            <FaChevronLeft />
+          </button>
+          <img
+            src={resolveImageUrl(lightbox.list[lightbox.index])}
+            alt=""
+            onClick={(e) => e.stopPropagation()}
+          />
+          <button
+            type="button"
+            className="pd-lb-nav next"
+            aria-label="Next image"
+            onClick={(e) => {
+              e.stopPropagation();
+              setLightbox((l) =>
+                l ? { ...l, index: (l.index + 1) % l.list.length } : l
+              );
+            }}
+          >
+            <FaChevronRight />
+          </button>
+          <div className="pd-lb-count" onClick={(e) => e.stopPropagation()}>
+            {lightbox.index + 1} / {lightbox.list.length}
+          </div>
+        </div>
+      ) : null}
 
       <PropertyEditModal
         open={!!editId}
