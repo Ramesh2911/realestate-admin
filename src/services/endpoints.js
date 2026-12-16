@@ -16,6 +16,7 @@ export const USER = {
 export const PROPERTY = {
   GET_ALL: "/properties/all",
   BY_ID: (id) => `/properties/details/${id}`,
+  INQUIRIES: (id) => `/properties/admin/inquiries/${id}`,
   UPDATE: (id) => `/properties/update/${id}`,
   APPROVE: (id) => `/properties/admin/approve/${id}`,
   REJECT: (id) => `/properties/admin/reject/${id}`,

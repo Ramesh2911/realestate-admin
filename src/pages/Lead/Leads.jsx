@@ -29,7 +29,6 @@ import {
   deleteNewsletterApi,
   getLoansApi,
   getAllLeadsApi,
-  getPropertyByIdApi,
   getContactMessagesApi,
 } from "../../services/auth.api";
 import {
@@ -43,6 +42,7 @@ import {
   StatusPill,
   Avatar,
 } from "../../components/ListUI";
+import LeadPropertyDetailsModal from "../../components/LeadPropertyDetailsModal";
 import {
   useDebounced,
   fmtNum,
@@ -90,18 +90,6 @@ const PROP_VIEW_EMPTY = {
 // Newsletter tab shows every non-footer source (popup, app, website);
 // Footer Subscribers tab shows only the footer newsletter form.
 const isFooterSub = (s) => String(s?.source || "website").toLowerCase() === "footer";
-
-const API_BASE =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api/v1";
-const API_ORIGIN = API_BASE.replace(/\/api\/v\d+\/?$/, "");
-
-const resolveImageUrl = (src) => {
-  if (!src) return "";
-  const value = String(src).trim();
-  if (!value) return "";
-  if (/^(https?:)?\/\//i.test(value) || /^(data|blob):/i.test(value)) return value;
-  return `${API_ORIGIN}${value.startsWith("/") ? "" : "/"}${value}`;
-};
 
 const STATUS_TONE = { New: "blue", Contacted: "amber", Converted: "green", Lost: "red" };
 const toneFor = (s) => STATUS_TONE[s] || "slate";
@@ -343,20 +331,9 @@ const Leads = () => {
     }
   };
 
-  const openPropPopup = async (row) => {
+  const openPropPopup = (row) => {
     if (!row?.property_id) return;
-    setPropModal({ loading: true, data: null, error: null });
-    try {
-      const res = await getPropertyByIdApi(row.property_id);
-      const p = res.data?.data || res.data || null;
-      setPropModal({ loading: false, data: p, error: null });
-    } catch (err) {
-      setPropModal({
-        loading: false,
-        data: null,
-        error: err?.response?.data?.message || "Unable to load property details.",
-      });
-    }
+    setPropModal({ id: row.property_id });
   };
 
   const filteredReqs = useMemo(() => {
@@ -1600,126 +1577,12 @@ const Leads = () => {
         )}
       </Modal>
 
-      {/* Property details popup — opened from the enquiry property hyperlink */}
-      <Modal
+      {/* Property details popup — premium modal with full details + enquiries */}
+      <LeadPropertyDetailsModal
         open={!!propModal}
+        propertyId={propModal?.id}
         onClose={() => setPropModal(null)}
-        size="lg"
-        title="Property Details"
-        sub={propModal?.data ? `Listing #${propModal.data.id}` : ""}
-      >
-        {propModal?.loading ? (
-          <div className="lp-state">
-            <div className="lp-state-icon">
-              <FaSyncAlt className="lp-spin" />
-            </div>
-            <h3>Loading property…</h3>
-          </div>
-        ) : propModal?.error ? (
-          <div className="lp-state error">
-            <h3>Unable to load property</h3>
-            <p>{propModal.error}</p>
-          </div>
-        ) : propModal?.data ? (
-          <>
-            <div className="lp-profile-hero">
-              {Array.isArray(propModal.data.images) && propModal.data.images.length > 0 ? (
-                <img
-                  src={resolveImageUrl(propModal.data.images[0])}
-                  alt={propModal.data.property_title || "Property"}
-                  style={{
-                    width: "100%",
-                    maxHeight: 220,
-                    objectFit: "cover",
-                    borderRadius: 12,
-                    marginBottom: 10,
-                  }}
-                />
-              ) : null}
-              <div className="lp-profile-name">
-                {propModal.data.property_title || "Untitled Property"}
-              </div>
-              <div className="lp-profile-mail">
-                {[propModal.data.address, propModal.data.city, propModal.data.state]
-                  .filter(Boolean)
-                  .join(", ") || "Location N/A"}
-              </div>
-              <div style={{ marginTop: 10 }}>
-                <StatusPill tone={propModal.data.property_status === "Approved" ? "green" : "amber"}>
-                  {propModal.data.property_status || "Pending"}
-                </StatusPill>
-              </div>
-            </div>
-            <div className="lp-profile-grid">
-              <div className="lp-info-card">
-                <div className="k">Price</div>
-                <div className="v">
-                  {propModal.data.price
-                    ? `₹${fmtNum(parseMoney(propModal.data.price))}`
-                    : "—"}
-                </div>
-              </div>
-              <div className="lp-info-card">
-                <div className="k">Type</div>
-                <div className="v">{propModal.data.property_type || "—"}</div>
-              </div>
-              <div className="lp-info-card">
-                <div className="k">Bedrooms / Baths</div>
-                <div className="v">
-                  {[propModal.data.bedrooms, propModal.data.bathrooms]
-                    .filter((v) => v !== null && v !== undefined && v !== "")
-                    .join(" / ") || "—"}
-                </div>
-              </div>
-              <div className="lp-info-card">
-                <div className="k">Area</div>
-                <div className="v">
-                  {propModal.data.area_sqft || propModal.data.carpet_area
-                    ? `${propModal.data.area_sqft || propModal.data.carpet_area} sq ft`
-                    : "—"}
-                </div>
-              </div>
-              <div className="lp-info-card">
-                <div className="k">Posted By</div>
-                <div className="v">
-                  {propModal.data.poster_name || "—"}
-                  {propModal.data.poster_phone ? ` · ${propModal.data.poster_phone}` : ""}
-                </div>
-              </div>
-              <div className="lp-info-card">
-                <div className="k">Featured</div>
-                <div className="v">
-                  {Number(propModal.data.is_featured) ? "Yes" : "No"}
-                </div>
-              </div>
-            </div>
-            {propModal.data.description ? (
-              <div className="lp-desc">
-                <div className="k">Description</div>
-                <p>{propModal.data.description}</p>
-              </div>
-            ) : null}
-            {Array.isArray(propModal.data.images) && propModal.data.images.length > 1 ? (
-              <div className="lp-desc">
-                <div className="k">Gallery ({propModal.data.images.length})</div>
-                <div className="lp-detail-gallery">
-                  {propModal.data.images.map((url, i) => (
-                    <a
-                      key={`pg-${i}`}
-                      href={resolveImageUrl(url)}
-                      target="_blank"
-                      rel="noreferrer"
-                      title="Open full image"
-                    >
-                      <img src={resolveImageUrl(url)} alt={`Gallery ${i + 1}`} />
-                    </a>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-          </>
-        ) : null}
-      </Modal>
+      />
     </div>
   );
 };
