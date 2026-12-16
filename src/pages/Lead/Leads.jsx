@@ -168,36 +168,41 @@ const Leads = () => {
 
   const loadData = useCallback(async () => {
     setError(null);
-    const [a, b, c, d, e] = await Promise.allSettled([
-      getLeadsApi(),
-      getAllInterestsApi(),
-      getNewsletterApi(),
-      getLoansApi(),
-      getContactMessagesApi(),
-    ]);
-    if (a.status === "fulfilled") {
-      const d = a.value?.data?.data || a.value?.data || [];
-      setReqs(Array.isArray(d) ? d : []);
-    } else {
-      setError(a.reason?.message || "Unable to load requirements. Please retry.");
+    try {
+      const [a, b, c, d, e] = await Promise.allSettled([
+        getLeadsApi(),
+        getAllInterestsApi(),
+        getNewsletterApi(),
+        getLoansApi(),
+        getContactMessagesApi(),
+      ]);
+      if (a.status === "fulfilled") {
+        const val = a.value?.data?.data || a.value?.data || [];
+        setReqs(Array.isArray(val) ? val : []);
+      } else {
+        setError(a.reason?.message || "Unable to load requirements. Please retry.");
+      }
+      if (b.status === "fulfilled") {
+        const val = b.value?.data?.data || b.value?.data || [];
+        setInterests(Array.isArray(val) ? val : []);
+      }
+      if (c.status === "fulfilled") {
+        const val = c.value?.data?.data || c.value?.data || [];
+        setNews(Array.isArray(val) ? val : []);
+      }
+      if (d.status === "fulfilled") {
+        const val = d.value?.data?.data || d.value?.data || [];
+        setLoans(Array.isArray(val) ? val : []);
+      }
+      if (e.status === "fulfilled") {
+        const val = e.value?.data?.data || e.value?.data || [];
+        setContacts(Array.isArray(val) ? val : []);
+      }
+    } catch (err) {
+      setError(err?.message || "Unable to load leads. Please retry.");
+    } finally {
+      setLoading(false);
     }
-    if (b.status === "fulfilled") {
-      const d = b.value?.data?.data || b.value?.data || [];
-      setInterests(Array.isArray(d) ? d : []);
-    }
-    if (c.status === "fulfilled") {
-      const d = c.value?.data?.data || c.value?.data || [];
-      setNews(Array.isArray(d) ? d : []);
-    }
-    if (d.status === "fulfilled") {
-      const d = d.value?.data?.data || d.value?.data || [];
-      setLoans(Array.isArray(d) ? d : []);
-    }
-    if (e.status === "fulfilled") {
-      const d = e.value?.data?.data || e.value?.data || [];
-      setContacts(Array.isArray(d) ? d : []);
-    }
-    setLoading(false);
   }, []);
 
   const loadPropertyView = useCallback(async () => {
