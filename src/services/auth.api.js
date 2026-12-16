@@ -35,6 +35,7 @@ export const getBuyerApi = (params) => API.get(USER.GET_BUYER, { params });
 
 export const getPropertyApi = (params) => API.get(PROPERTY.GET_ALL, { params });
 export const getPropertyByIdApi = (id) => API.get(PROPERTY.BY_ID(id));
+export const getPropertyInquiriesApi = (id) => API.get(PROPERTY.INQUIRIES(id));
 // Note 19 — admin top-15 properties ranked by views
 export const getTopViewsApi = () => API.get(PROPERTY.TOP_VIEWS);
 export const updatePropertyApi = (id, formData) =>
