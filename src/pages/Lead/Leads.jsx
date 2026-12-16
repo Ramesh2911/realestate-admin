@@ -18,6 +18,12 @@ import {
   FaFeatherAlt,
   FaLayerGroup,
   FaListUl,
+  FaPhone,
+  FaCopy,
+  FaEnvelope,
+  FaMapMarkerAlt,
+  FaRupeeSign,
+  FaArrowRight,
 } from "react-icons/fa";
 import {
   getLeadsApi,
@@ -90,6 +96,48 @@ const PROP_VIEW_EMPTY = {
 // Newsletter tab shows every non-footer source (popup, app, website);
 // Footer Subscribers tab shows only the footer newsletter form.
 const isFooterSub = (s) => String(s?.source || "website").toLowerCase() === "footer";
+
+const API_BASE =
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api/v1";
+const API_ORIGIN = API_BASE.replace(/\/api\/v\d+\/?$/, "");
+
+const resolveImageUrl = (src) => {
+  if (!src) return "";
+  const value = String(src).trim();
+  if (!value) return "";
+  if (/^(https?:)?\/\//i.test(value) || /^(data|blob):/i.test(value)) return value;
+  return `${API_ORIGIN}${value.startsWith("/") ? "" : "/"}${value}`;
+};
+
+const fmtDate = (v) => {
+  if (!v) return "—";
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+};
+
+const copyText = async (text, okMsg) => {
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(String(text));
+    toast.success(okMsg);
+  } catch {
+    toast.error("Could not copy to clipboard.");
+  }
+};
+
+const irInitials = (name) => {
+  const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "?";
+  return parts
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join("");
+};
 
 const STATUS_TONE = { New: "blue", Contacted: "amber", Converted: "green", Lost: "red" };
 const toneFor = (s) => STATUS_TONE[s] || "slate";
@@ -1522,56 +1570,191 @@ const Leads = () => {
       >
         {viewInt && (
           <>
-            <div className="lp-profile-hero">
-              <Avatar name={viewInt.buyer_name} tone="alt" lg />
-              <div className="lp-profile-name">
-                {viewInt.buyer_name || "Guest buyer"}
-              </div>
-              <div className="lp-profile-mail">
-                {viewInt.buyer_email || "No email on file"}
-              </div>
-              <div style={{ marginTop: 10 }}>
-                <StatusPill tone="blue">
-                  {viewInt.status || "Interested"}
+            {/* ── Buyer hero ── */}
+            <div className="ir-hero">
+              <div className="ir-hero-top">
+                <div className="ir-avatar">{irInitials(viewInt.buyer_name)}</div>
+                <div className="ir-hero-id">
+                  <div className="ir-name">
+                    {viewInt.buyer_name || "Guest buyer"}
+                  </div>
+                  <div className="ir-mail">
+                    {viewInt.buyer_email || "No email on file"}
+                  </div>
+                </div>
+                <StatusPill tone={toneFor(viewInt.status)}>
+                  {viewInt.status || "New"}
                 </StatusPill>
               </div>
+              <div className="ir-chips">
+                <span className="ir-chip">
+                  <FaClock size={10} />
+                  {fmtWhen(viewInt.created_at)}
+                </span>
+                <span className="ir-chip">#{`IN-${viewInt.id}`}</span>
+                {viewInt.buyer_phone ? (
+                  <span className="ir-chip">
+                    <FaPhone size={10} />
+                    {viewInt.buyer_phone}
+                  </span>
+                ) : null}
+              </div>
+              <div className="ir-actions">
+                {viewInt.buyer_phone ? (
+                  <>
+                    <a
+                      className="ir-act call"
+                      href={`tel:${viewInt.buyer_phone}`}
+                    >
+                      <FaPhone size={12} />
+                      Call buyer
+                    </a>
+                    <button
+                      type="button"
+                      className="ir-act"
+                      onClick={() =>
+                        copyText(viewInt.buyer_phone, "Phone number copied.")
+                      }
+                    >
+                      <FaCopy size={12} />
+                      Copy
+                    </button>
+                  </>
+                ) : (
+                  <span className="ir-act off">No phone provided</span>
+                )}
+                {viewInt.buyer_email ? (
+                  <a
+                    className="ir-act mail"
+                    href={`mailto:${viewInt.buyer_email}`}
+                  >
+                    <FaEnvelope size={12} />
+                    Email
+                  </a>
+                ) : null}
+              </div>
             </div>
-            <div className="lp-profile-grid">
-              <div className="lp-info-card">
-                <div className="k">Buyer Phone</div>
-                <div className="v">{viewInt.buyer_phone || "Not provided"}</div>
-              </div>
-              <div className="lp-info-card">
-                <div className="k">Received</div>
-                <div className="v">{fmtWhen(viewInt.created_at)}</div>
-              </div>
-              <div className="lp-info-card">
-                <div className="k">Property</div>
-                <div className="v">{viewInt.property_title || "—"}</div>
-              </div>
-              <div className="lp-info-card">
-                <div className="k">Valuation</div>
-                <div className="v">
-                  {viewInt.price ? `₹${fmtNum(parseMoney(viewInt.price))}` : "—"}
+
+            {/* ── Property card ── */}
+            {viewInt.property_id ? (
+              <div className="ir-prop">
+                <div className="ir-prop-img">
+                  {viewInt.cover_image ? (
+                    <img
+                      src={resolveImageUrl(
+                        `/uploads/property/images/${viewInt.cover_image}`
+                      )}
+                      alt=""
+                    />
+                  ) : (
+                    <FaBuilding size={22} />
+                  )}
                 </div>
-              </div>
-              <div className="lp-info-card">
-                <div className="k">Location</div>
-                <div className="v">
-                  {[viewInt.address, viewInt.city].filter(Boolean).join(", ") || "—"}
+                <div className="ir-prop-main">
+                  <div className="ir-prop-title">
+                    {viewInt.property_title || "Untitled property"}
+                  </div>
+                  <div className="ir-prop-meta">
+                    <span className="ir-prop-price">
+                      <FaRupeeSign size={10} />
+                      {viewInt.price
+                        ? `₹${fmtNum(parseMoney(viewInt.price))}`
+                        : "Price on request"}
+                    </span>
+                    <span className="ir-prop-loc">
+                      <FaMapMarkerAlt size={10} />
+                      {[viewInt.city, viewInt.address].filter(Boolean).join(", ") ||
+                        "Location N/A"}
+                    </span>
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  className="ir-prop-btn"
+                  onClick={() => {
+                    const pid = viewInt.property_id;
+                    setViewInt(null);
+                    setPropModal({ id: pid });
+                  }}
+                >
+                  Full details
+                  <FaArrowRight size={11} />
+                </button>
               </div>
-              <div className="lp-info-card">
-                <div className="k">Property Owner</div>
-                <div className="v">
+            ) : null}
+
+            {/* ── Status steps ── */}
+            <div className="ir-steps">
+              {["New", "Contacted", "Converted"].map((s, i) => {
+                const order = ["New", "Contacted", "Converted"];
+                const cur = order.indexOf(viewInt.status);
+                const on =
+                  viewInt.status === "Lost"
+                    ? false
+                    : cur >= 0 && i <= cur;
+                return (
+                  <div key={s} className={`ir-step ${on ? "on" : ""}`}>
+                    <i>{on && cur === i ? "●" : i + 1}</i>
+                    <span>{s}</span>
+                  </div>
+                );
+              })}
+              {viewInt.status === "Lost" ? (
+                <div className="ir-step on lost">
+                  <i>×</i>
+                  <span>Lost</span>
+                </div>
+              ) : null}
+            </div>
+
+            {/* ── Facts ── */}
+            <div className="ir-facts">
+              <div className="ir-fact">
+                <span className="k">Received</span>
+                <span className="v">
+                  {fmtWhen(viewInt.created_at)}
+                  <em> · {fmtDate(viewInt.created_at)}</em>
+                </span>
+              </div>
+              <div className="ir-fact">
+                <span className="k">Valuation</span>
+                <span className="v">
+                  {viewInt.price
+                    ? `₹${fmtNum(parseMoney(viewInt.price))}`
+                    : "—"}
+                </span>
+              </div>
+              <div className="ir-fact">
+                <span className="k">Property Owner</span>
+                <span className="v">
                   {viewInt.owner_name || "—"}
-                  {viewInt.owner_email ? ` · ${viewInt.owner_email}` : ""}
-                </div>
+                  {viewInt.owner_phone ? (
+                    <a
+                      className="ir-owner-call"
+                      href={`tel:${viewInt.owner_phone}`}
+                      title="Call property owner"
+                    >
+                      <FaPhone size={10} />
+                      {viewInt.owner_phone}
+                    </a>
+                  ) : null}
+                </span>
+              </div>
+              <div className="ir-fact">
+                <span className="k">Location</span>
+                <span className="v">
+                  {[viewInt.address, viewInt.city].filter(Boolean).join(", ") ||
+                    "—"}
+                </span>
               </div>
             </div>
-            <div className="lp-desc">
+
+            {/* ── Message ── */}
+            <div className="ir-msg">
               <div className="k">Buyer Message</div>
-              <p>{viewInt.message || "No message provided with this inquiry."}</p>
+              <p>
+                {viewInt.message || "No message provided with this inquiry."}
+              </p>
             </div>
           </>
         )}
