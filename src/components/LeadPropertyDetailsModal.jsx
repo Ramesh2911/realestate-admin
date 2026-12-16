@@ -11,6 +11,7 @@ import {
   FaStar,
   FaPhone,
   FaCopy,
+  FaEnvelope,
   FaFire,
   FaBed,
   FaBath,
@@ -307,6 +308,16 @@ const LeadPropertyDetailsModal = ({ open, propertyId, onClose }) => {
                     {data.poster_type || "—"}
                   </span>
                 </div>
+                {data.poster_email ? (
+                  <a
+                    className="pd-poster-mail"
+                    href={`mailto:${data.poster_email}`}
+                    title="Email property poster"
+                  >
+                    <FaEnvelope size={11} />
+                    {data.poster_email}
+                  </a>
+                ) : null}
                 <div className="pd-poster-sub">
                   Listed {fmtDate(data.created_at)} · {data.property_for || "—"}{" "}
                   · {data.property_type || "Property"}
