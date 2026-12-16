@@ -2690,3 +2690,22 @@
     flex-wrap: wrap;
   }
 }
+
+/* Poster email line (property details modal) */
+.pd-poster-mail {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #1e4c8c;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.pd-poster-mail:hover {
+  text-decoration: underline;
+}
