@@ -33,6 +33,16 @@ import "./Settings.css";
 /* ─────────────────────────────────────────────
     HELPERS
 ───────────────────────────────────────────── */
+const PROFILE_IMAGE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/avif",
+  "image/bmp",
+];
+const PROFILE_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+
 const emptyProfile = {
   full_name: "",
   email: "",
@@ -134,8 +144,21 @@ const ProfilePanel = () => {
   const set = (key) => (value) => setProfile((p) => ({ ...p, [key]: value }));
 
   const onFile = (e) => {
-    const f = e.target.files?.[0];
+    const input = e.target;
+    const f = input.files?.[0];
     if (!f) return;
+    if (!PROFILE_IMAGE_TYPES.includes(String(f.type || "").toLowerCase())) {
+      toast.error(
+        "Unsupported file type. Allowed: JPG, PNG, WEBP, GIF, AVIF, BMP."
+      );
+      input.value = "";
+      return;
+    }
+    if (f.size > PROFILE_IMAGE_MAX_BYTES) {
+      toast.error("Image too large. Maximum size is 10 MB.");
+      input.value = "";
+      return;
+    }
     setFile(f);
     if (preview) URL.revokeObjectURL(preview);
     setPreview(URL.createObjectURL(f));
