@@ -27,13 +27,18 @@ import {
   FaChevronLeft,
   FaChevronRight,
   FaComments,
-  FaClock,
   FaSyncAlt,
+  FaUser,
+  FaTag,
+  FaHome,
+  FaRulerCombined,
+  FaEllipsisH,
 } from "react-icons/fa";
 import {
   getPropertyByIdApi,
   getPropertyInquiriesApi,
   getCategoriesApi,
+  updateInquiryStatusApi,
 } from "../services/auth.api";
 import { Modal, StatusPill } from "./ListUI";
 import { fmtNum, fmtWhen } from "../utils/list";
@@ -74,6 +79,8 @@ const enqTone = (s) => {
   return "blue";
 };
 
+const ENQ_STATUSES = ["New", "Contacted", "Converted", "Lost"];
+
 const initialsOf = (name) => {
   const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return "?";
@@ -100,6 +107,8 @@ const LeadPropertyDetailsModal = ({ open, propertyId, onClose }) => {
   const [inquiries, setInquiries] = useState([]);
   const [catMap, setCatMap] = useState({});
   const [lightbox, setLightbox] = useState(null);
+  const [enqTab, setEnqTab] = useState("All");
+  const [menuId, setMenuId] = useState(null);
 
   useEffect(() => {
     if (!open || !propertyId) {
@@ -107,6 +116,8 @@ const LeadPropertyDetailsModal = ({ open, propertyId, onClose }) => {
       setInquiries([]);
       setCatMap({});
       setLightbox(null);
+      setEnqTab("All");
+      setMenuId(null);
       return;
     }
     let alive = true;
@@ -114,6 +125,8 @@ const LeadPropertyDetailsModal = ({ open, propertyId, onClose }) => {
       setLoading(true);
       setError(null);
       setLightbox(null);
+      setEnqTab("All");
+      setMenuId(null);
       try {
         const [pRes, iRes, cRes] = await Promise.all([
           getPropertyByIdApi(propertyId),
@@ -168,6 +181,14 @@ const LeadPropertyDetailsModal = ({ open, propertyId, onClose }) => {
     data?.category_id != null && data?.category_id !== ""
       ? catMap[data.category_id] || `#${data.category_id}`
       : "—";
+  const configText = [
+    data?.bedroom ? `${data.bedroom} bed` : null,
+    data?.bathroom ? `${data.bathroom} bath` : null,
+    data?.balcony ? `${data.balcony} balcony` : null,
+    data?.parking ? `${data.parking} parking` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const specs = [
     { icon: FaBed, k: "Bedrooms", v: data?.bedroom || "—" },
     { icon: FaBath, k: "Bathrooms", v: data?.bathroom || "—" },
@@ -192,12 +213,64 @@ const LeadPropertyDetailsModal = ({ open, propertyId, onClose }) => {
       ? [`/uploads/property/floor-plans/${data.floor_plan}`]
       : [];
 
+  const infoTiles = [
+    {
+      icon: FaUser,
+      k: "Posted By",
+      v: posterName || "Unknown",
+      sub: data?.poster_type || null,
+      mail: data?.poster_email || null,
+    },
+    {
+      icon: FaPhone,
+      k: "Contact Phone",
+      v: data?.poster_phone || "Not provided",
+      tel: data?.poster_phone || null,
+      copy: data?.poster_phone || null,
+    },
+    { icon: FaTag, k: "List For", v: data?.property_for || "—" },
+    { icon: FaHome, k: "Property Type", v: data?.property_type || "—" },
+    { icon: FaLayerGroup, k: "Category", v: categoryName },
+    {
+      icon: FaRulerCombined,
+      k: "Area",
+      v: data?.area
+        ? `${fmtNum(data.area)} ${data.area_unit || "sq.ft"}`
+        : "—",
+    },
+    { icon: FaBed, k: "Configuration", v: configText || "—" },
+    { icon: FaCouch, k: "Furnishing", v: data?.furnishing || "—" },
+  ];
+
+  const enqCounts = { All: inquiries.length };
+  ENQ_STATUSES.forEach((s) => {
+    enqCounts[s] = inquiries.filter((q) => (q.status || "New") === s).length;
+  });
+  const visibleInquiries =
+    enqTab === "All"
+      ? inquiries
+      : inquiries.filter((q) => (q.status || "New") === enqTab);
+
+  const changeStatus = async (q, status) => {
+    setMenuId(null);
+    if ((q.status || "New") === status) return;
+    try {
+      await updateInquiryStatusApi(q.id, status);
+      setInquiries((list) =>
+        list.map((x) => (x.id === q.id ? { ...x, status } : x))
+      );
+      toast.success(`Inquiry marked as ${status}.`);
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Could not update status.");
+    }
+  };
+
   return (
     <>
       <Modal
         open={!!open}
         onClose={onClose}
-        size="lg"
+        size="wide"
         title="Property Details"
         sub={
           data
@@ -220,434 +293,464 @@ const LeadPropertyDetailsModal = ({ open, propertyId, onClose }) => {
             <p>{error}</p>
           </div>
         ) : data ? (
-          <>
-            {/* ── Hero cover ── */}
-            <div className="pd-hero">
-              {images[0] ? (
-                <img
-                  className="pd-hero-img"
-                  src={resolveImageUrl(images[0])}
-                  alt=""
-                />
-              ) : (
-                <div className="pd-hero-fallback">
-                  <FaBuilding size={40} />
-                </div>
-              )}
-              <div className="pd-hero-shade" />
-              <div className="pd-hero-pills">
-                <StatusPill tone={statusTone(data.property_status)}>
-                  {data.property_status || "Pending"}
-                </StatusPill>
-                {data.property_status === "Approved" ? (
-                  <StatusPill tone="green">
-                    <FaCheck size={9} style={{ marginRight: 4 }} />
-                    Verified
-                  </StatusPill>
-                ) : null}
-                {Number(data.featured) ? (
-                  <StatusPill tone="amber">Featured</StatusPill>
-                ) : null}
-                {Number(data.popular) ? (
-                  <StatusPill tone="red">Popular</StatusPill>
-                ) : null}
-              </div>
-              {images.length > 0 ? (
-                <div className="pd-hero-count">
-                  <FaImages size={10} />
-                  1 / {images.length}
-                </div>
-              ) : null}
-              <div className="pd-hero-bottom">
-                <div className="pd-hero-info">
-                  <div className="pd-hero-title">
+          <div className="pd2">
+            {/* ══════════ LEFT COLUMN ══════════ */}
+            <div className="pd2-left">
+              {/* ── Hero row: info + image ── */}
+              <div className="pd2-hero">
+                <div className="pd2-hero-info">
+                  <h2 className="pd2-title">
                     {data.property_title || "Untitled Property"}
-                  </div>
-                  <div className="pd-hero-loc">
+                  </h2>
+                  <div className="pd2-loc">
                     <FaMapMarkerAlt size={11} />
                     {addressLine || "Location N/A"}
                   </div>
-                </div>
-                <div className="pd-hero-price">
-                  <span className="pd-hero-amt">₹{fmtNum(price)}</span>
-                  {psf > 0 ? (
-                    <span className="pd-psf">₹{fmtNum(psf)} / sq.ft</span>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-
-            {/* ── Thumbnail strip ── */}
-            {images.length > 0 ? (
-              <div className="pd-thumbs">
-                {images.map((url, i) => (
-                  <button
-                    key={`th-${i}`}
-                    type="button"
-                    className={`pd-thumb ${i === 0 ? "on" : ""}`}
-                    title={`View photo ${i + 1}`}
-                    onClick={() => setLightbox({ list: images, index: i })}
-                  >
-                    <img src={resolveImageUrl(url)} alt="" />
-                  </button>
-                ))}
-              </div>
-            ) : null}
-
-            {/* ── Posted By ── */}
-            <div className="pd-poster">
-              <div className="pd-poster-avatar">{initialsOf(posterName)}</div>
-              <div className="pd-poster-main">
-                <div className="pd-poster-name">
-                  {posterName || "Unknown poster"}
-                  <span
-                    className={`pd-poster-badge ${String(
-                      data.poster_type || ""
-                    ).toLowerCase()}`}
-                  >
-                    {data.poster_type || "—"}
-                  </span>
-                </div>
-                {data.poster_email ? (
-                  <a
-                    className="pd-poster-mail"
-                    href={`mailto:${data.poster_email}`}
-                    title="Email property poster"
-                  >
-                    <FaEnvelope size={11} />
-                    {data.poster_email}
-                  </a>
-                ) : null}
-                <div className="pd-poster-sub">
-                  Listed {fmtDate(data.created_at)} · {data.property_for || "—"}{" "}
-                  · {data.property_type || "Property"}
-                </div>
-              </div>
-              <div className="pd-poster-actions">
-                <a
-                  className="pd-call"
-                  href={data.poster_phone ? `tel:${data.poster_phone}` : undefined}
-                  onClick={(e) => {
-                    if (!data.poster_phone) e.preventDefault();
-                  }}
-                >
-                  <span className="pd-call-ico">
-                    <FaPhone size={12} />
-                  </span>
-                  <span className="pd-call-txt">
-                    <em>Contact phone</em>
-                    <strong>{data.poster_phone || "Not provided"}</strong>
-                  </span>
-                </a>
-                <button
-                  type="button"
-                  className="pd-copy-btn"
-                  title="Copy phone number"
-                  onClick={() =>
-                    copyText(data.poster_phone, "Phone number copied.")
-                  }
-                >
-                  <FaCopy size={13} />
-                </button>
-              </div>
-            </div>
-
-            {/* ── Overview ── */}
-            <div className="pd-section">
-              <div className="pd-sec-head">
-                <span className="pd-sec-icon">
-                  <FaRupeeSign />
-                </span>
-                <div className="pd-sec-meta">
-                  <h3>Overview</h3>
-                  <p>Valuation, reach &amp; listing flags</p>
-                </div>
-              </div>
-              <div className="pd-sec-body">
-                <div className="pd-stats">
-                  <div className="pd-stat price">
-                    <span className="pd-stat-k">Listed Price</span>
-                    <span className="pd-stat-v">₹{fmtNum(price)}</span>
-                    {psf > 0 ? (
-                      <span className="pd-stat-s">
-                        ₹{fmtNum(psf)} per sq.ft
-                      </span>
+                  <div className="pd2-pills">
+                    <StatusPill tone={statusTone(data.property_status)}>
+                      {data.property_status || "Pending"}
+                    </StatusPill>
+                    {data.property_status === "Approved" ? (
+                      <StatusPill tone="green">
+                        <FaCheck size={9} style={{ marginRight: 4 }} />
+                        Verified
+                      </StatusPill>
+                    ) : null}
+                    {Number(data.featured) ? (
+                      <StatusPill tone="amber">Featured</StatusPill>
+                    ) : null}
+                    {Number(data.popular) ? (
+                      <StatusPill tone="red">Popular</StatusPill>
                     ) : null}
                   </div>
-                  <div className="pd-stat">
-                    <span className="pd-stat-ico tone-blue">
-                      <FaEye />
-                    </span>
-                    <span className="pd-stat-k">Views</span>
-                    <span className="pd-stat-v">{data.view_count ?? 0}</span>
-                  </div>
-                  <div className="pd-stat">
-                    <span className="pd-stat-ico tone-amber">
-                      <FaStar />
-                    </span>
-                    <span className="pd-stat-k">Featured</span>
-                    <span className="pd-stat-v">
-                      {Number(data.featured)
-                        ? `Yes · #${data.featured_order ?? 0}`
-                        : "No"}
-                    </span>
-                  </div>
-                  <div className="pd-stat">
-                    <span className="pd-stat-ico tone-rose">
-                      <FaFire />
-                    </span>
-                    <span className="pd-stat-k">Popular</span>
-                    <span className="pd-stat-v">
-                      {Number(data.popular)
-                        ? `Yes · #${data.popular_order ?? 0}`
-                        : "No"}
-                    </span>
+                  <div className="pd2-price">
+                    <span className="pd2-price-amt">₹{fmtNum(price)}</span>
+                    {psf > 0 ? (
+                      <span className="pd2-psf">₹{fmtNum(psf)} / sq.ft</span>
+                    ) : null}
                   </div>
                 </div>
-                <div className="pd-facts">
-                  <div className="pd-fact">
-                    <span className="k">List For</span>
-                    <span className="v">{data.property_for || "—"}</span>
-                  </div>
-                  <div className="pd-fact">
-                    <span className="k">Property Type</span>
-                    <span className="v">{data.property_type || "—"}</span>
-                  </div>
-                  <div className="pd-fact">
-                    <span className="k">Category</span>
-                    <span className="v">{categoryName}</span>
-                  </div>
-                  <div className="pd-fact">
-                    <span className="k">Area</span>
-                    <span className="v">
-                      {data.area
-                        ? `${fmtNum(data.area)} ${data.area_unit || "sq.ft"}`
-                        : "—"}
+                <button
+                  type="button"
+                  className="pd2-hero-img"
+                  title="View photo"
+                  onClick={() =>
+                    images.length
+                      ? setLightbox({ list: images, index: 0 })
+                      : undefined
+                  }
+                >
+                  {images[0] ? (
+                    <img src={resolveImageUrl(images[0])} alt="" />
+                  ) : (
+                    <span className="pd2-hero-fallback">
+                      <FaBuilding size={34} />
                     </span>
-                  </div>
-                  <div className="pd-fact">
-                    <span className="k">Listed On</span>
-                    <span className="v">{fmtDate(data.created_at)}</span>
-                  </div>
-                  <div className="pd-fact">
-                    <span className="k">Last Updated</span>
-                    <span className="v">{fmtDate(data.updated_at)}</span>
-                  </div>
-                </div>
+                  )}
+                  {images.length > 1 ? (
+                    <span className="pd2-hero-count">
+                      <FaImages size={9} /> {images.length} photos
+                    </span>
+                  ) : null}
+                </button>
               </div>
-            </div>
 
-            {/* ── Description ── */}
-            <div className="pd-desc">
-              <div className="k">Description</div>
-              <p>{data.description || "No description provided."}</p>
-            </div>
-
-            {/* ── Specifications ── */}
-            <div className="pd-section">
-              <div className="pd-sec-head">
-                <span className="pd-sec-icon green">
-                  <FaBed />
-                </span>
-                <div className="pd-sec-meta">
-                  <h3>Specifications</h3>
-                  <p>Configuration &amp; property attributes</p>
+              {/* ── Thumbnail strip ── */}
+              {images.length > 1 ? (
+                <div className="pd-thumbs">
+                  {images.map((url, i) => (
+                    <button
+                      key={`th-${i}`}
+                      type="button"
+                      className={`pd-thumb ${i === 0 ? "on" : ""}`}
+                      title={`View photo ${i + 1}`}
+                      onClick={() => setLightbox({ list: images, index: i })}
+                    >
+                      <img src={resolveImageUrl(url)} alt="" />
+                    </button>
+                  ))}
                 </div>
-              </div>
-              <div className="pd-sec-body">
-                <div className="pd-specs">
-                  {specs.map((s) => (
-                    <div key={s.k} className="pd-spec">
-                      <span className="pd-spec-ico">
-                        <s.icon />
+              ) : null}
+
+              {/* ── Property Information ── */}
+              <div className="pd2-card">
+                <div className="pd2-card-head">
+                  <span className="pd2-card-ic">
+                    <FaBuilding />
+                  </span>
+                  Property Information
+                </div>
+                <div className="pd2-grid">
+                  {infoTiles.map((t) => (
+                    <div key={t.k} className="pd2-tile">
+                      <span className="pd2-tile-ic">
+                        <t.icon />
                       </span>
-                      <span className="pd-spec-k">{s.k}</span>
-                      <span className="pd-spec-v">{s.v}</span>
+                      <div className="pd2-tile-main">
+                        <span className="pd2-tile-k">{t.k}</span>
+                        <span className="pd2-tile-v">
+                          {t.tel ? (
+                            <a href={`tel:${t.tel}`}>{t.v}</a>
+                          ) : t.mail ? (
+                            <a
+                              className="pd2-tile-mail"
+                              href={`mailto:${t.mail}`}
+                              title="Email poster"
+                            >
+                              <FaEnvelope size={10} />
+                              {t.mail}
+                            </a>
+                          ) : (
+                            t.v
+                          )}
+                          {t.sub ? (
+                            <em className="pd2-tile-sub">{t.sub}</em>
+                          ) : null}
+                        </span>
+                        {t.copy ? (
+                          <button
+                            type="button"
+                            className="pd2-tile-copy"
+                            title="Copy phone number"
+                            onClick={() =>
+                              copyText(t.copy, "Phone number copied.")
+                            }
+                          >
+                            <FaCopy size={10} />
+                          </button>
+                        ) : null}
+                      </div>
                     </div>
                   ))}
                 </div>
               </div>
-            </div>
 
-            {/* ── Location ── */}
-            <div className="pd-section">
-              <div className="pd-sec-head">
-                <span className="pd-sec-icon amber">
-                  <FaMapMarkerAlt />
-                </span>
-                <div className="pd-sec-meta">
-                  <h3>Location</h3>
-                  <p>Address &amp; directions</p>
-                </div>
-              </div>
-              <div className="pd-sec-body">
-                <div className="pd-loc">
-                  <div className="pd-loc-addr">{fullAddress || "—"}</div>
-                  <div className="pd-loc-meta">
-                    {data.pincode ? `PIN ${data.pincode}` : "PIN —"}
-                    {data.latitude && data.longitude
-                      ? ` · ${data.latitude}, ${data.longitude}`
-                      : ""}
+              {/* ── Overview ── */}
+              <div className="pd-section">
+                <div className="pd-sec-head">
+                  <span className="pd-sec-icon">
+                    <FaRupeeSign />
+                  </span>
+                  <div className="pd-sec-meta">
+                    <h3>Overview</h3>
+                    <p>Valuation, reach &amp; listing flags</p>
                   </div>
-                  {mapHref ? (
-                    <a
-                      className="lp-btn lp-btn-ghost sm"
-                      href={mapHref}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      <FaExternalLinkAlt size={11} />
-                      Open in Google Maps
-                    </a>
-                  ) : null}
                 </div>
-              </div>
-            </div>
-
-            {/* ── Floor Plans ── */}
-            <div className="pd-section">
-              <div className="pd-sec-head">
-                <span className="pd-sec-icon rose">
-                  <FaLayerGroup />
-                </span>
-                <div className="pd-sec-meta">
-                  <h3>Floor Plans</h3>
-                  <p>{plans.length} uploaded</p>
-                </div>
-              </div>
-              <div className="pd-sec-body">
-                {plans.length > 0 ? (
-                  <div className="pd-gal">
-                    {plans.map((url, i) => (
-                      <button
-                        key={`fp-${i}`}
-                        type="button"
-                        className="pd-gal-btn plan"
-                        title="View floor plan"
-                        onClick={() => setLightbox({ list: plans, index: i })}
-                      >
-                        <img src={resolveImageUrl(url)} alt="" />
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="pd-gal-empty">
-                    No floor plans uploaded.
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* ── Amenities ── */}
-            <div className="pd-section">
-              <div className="pd-sec-head">
-                <span className="pd-sec-icon green">
-                  <FaCheckCircle />
-                </span>
-                <div className="pd-sec-meta">
-                  <h3>Amenities</h3>
-                  <p>
-                    {Array.isArray(data.amenities) ? data.amenities.length : 0}{" "}
-                    selected
-                  </p>
-                </div>
-              </div>
-              <div className="pd-sec-body">
-                {Array.isArray(data.amenities) && data.amenities.length > 0 ? (
-                  <div className="pd-amen">
-                    {data.amenities.map((a) => (
-                      <span
-                        key={a.id ?? a.amenity_id}
-                        className="pd-amen-chip"
-                      >
-                        <FaCheck size={9} />
-                        {a.amenity_name}
+                <div className="pd-sec-body">
+                  <div className="pd-stats">
+                    <div className="pd-stat price">
+                      <span className="pd-stat-k">Listed Price</span>
+                      <span className="pd-stat-v">₹{fmtNum(price)}</span>
+                      {psf > 0 ? (
+                        <span className="pd-stat-s">
+                          ₹{fmtNum(psf)} per sq.ft
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="pd-stat">
+                      <span className="pd-stat-ico tone-blue">
+                        <FaEye />
                       </span>
-                    ))}
+                      <span className="pd-stat-k">Views</span>
+                      <span className="pd-stat-v">{data.view_count ?? 0}</span>
+                    </div>
+                    <div className="pd-stat">
+                      <span className="pd-stat-ico tone-amber">
+                        <FaStar />
+                      </span>
+                      <span className="pd-stat-k">Featured</span>
+                      <span className="pd-stat-v">
+                        {Number(data.featured)
+                          ? `Yes · #${data.featured_order ?? 0}`
+                          : "No"}
+                      </span>
+                    </div>
+                    <div className="pd-stat">
+                      <span className="pd-stat-ico tone-rose">
+                        <FaFire />
+                      </span>
+                      <span className="pd-stat-k">Popular</span>
+                      <span className="pd-stat-v">
+                        {Number(data.popular)
+                          ? `Yes · #${data.popular_order ?? 0}`
+                          : "No"}
+                      </span>
+                    </div>
                   </div>
-                ) : (
-                  <div className="pd-gal-empty">No amenities selected.</div>
-                )}
-              </div>
-            </div>
-
-            {/* ── Enquiries ── */}
-            <div className="pd-section">
-              <div className="pd-sec-head">
-                <span className="pd-sec-icon rose">
-                  <FaComments />
-                </span>
-                <div className="pd-sec-meta">
-                  <h3>Enquiries</h3>
-                  <p>
-                    {inquiries.length} received on this property
-                  </p>
+                  <div className="pd-facts">
+                    <div className="pd-fact">
+                      <span className="k">Listed On</span>
+                      <span className="v">{fmtDate(data.created_at)}</span>
+                    </div>
+                    <div className="pd-fact">
+                      <span className="k">Last Updated</span>
+                      <span className="v">{fmtDate(data.updated_at)}</span>
+                    </div>
+                  </div>
                 </div>
               </div>
-              <div className="pd-sec-body">
-                {inquiries.length > 0 ? (
-                  <div className="pd-enq-list">
-                    {inquiries.map((q) => (
-                      <div key={q.id} className="pd-enq-row">
-                        <div className="pd-enq-avatar">{initialsOf(q.name)}</div>
-                        <div className="pd-enq-main">
-                          <div className="pd-enq-top">
-                            <span className="pd-enq-name">
-                              {q.name || "Guest buyer"}
-                            </span>
-                            <StatusPill tone={enqTone(q.status)}>
-                              {q.status || "New"}
-                            </StatusPill>
-                          </div>
-                          <div className="pd-enq-meta">
-                            {q.phone ? (
-                              <a
-                                className="pd-enq-phone"
-                                href={`tel:${q.phone}`}
-                              >
-                                <FaPhone size={10} />
-                                {q.phone}
-                              </a>
-                            ) : (
-                              <span className="pd-enq-phone off">
-                                No phone provided
-                              </span>
-                            )}
-                            {q.email ? (
-                              <span className="pd-enq-email">{q.email}</span>
-                            ) : null}
-                            <span className="pd-enq-when">
-                              <FaClock size={10} />
-                              {fmtWhen(q.created_at)}
-                            </span>
-                            {q.phone ? (
-                              <button
-                                type="button"
-                                className="pd-enq-copy"
-                                title="Copy phone number"
-                                onClick={() =>
-                                  copyText(q.phone, "Phone number copied.")
-                                }
-                              >
-                                <FaCopy size={10} />
-                              </button>
-                            ) : null}
-                          </div>
-                          {q.message ? (
-                            <p className="pd-enq-msg">{q.message}</p>
-                          ) : null}
-                        </div>
+
+              {/* ── Description ── */}
+              <div className="pd-desc">
+                <div className="k">Description</div>
+                <p>{data.description || "No description provided."}</p>
+              </div>
+
+              {/* ── Specifications ── */}
+              <div className="pd-section">
+                <div className="pd-sec-head">
+                  <span className="pd-sec-icon green">
+                    <FaBed />
+                  </span>
+                  <div className="pd-sec-meta">
+                    <h3>Specifications</h3>
+                    <p>Configuration &amp; property attributes</p>
+                  </div>
+                </div>
+                <div className="pd-sec-body">
+                  <div className="pd-specs">
+                    {specs.map((s) => (
+                      <div key={s.k} className="pd-spec">
+                        <span className="pd-spec-ico">
+                          <s.icon />
+                        </span>
+                        <span className="pd-spec-k">{s.k}</span>
+                        <span className="pd-spec-v">{s.v}</span>
                       </div>
                     ))}
                   </div>
-                ) : (
-                  <div className="pd-gal-empty">
-                    No enquiries yet on this property.
+                </div>
+              </div>
+
+              {/* ── Location ── */}
+              <div className="pd-section">
+                <div className="pd-sec-head">
+                  <span className="pd-sec-icon amber">
+                    <FaMapMarkerAlt />
+                  </span>
+                  <div className="pd-sec-meta">
+                    <h3>Location</h3>
+                    <p>Address &amp; directions</p>
                   </div>
-                )}
+                </div>
+                <div className="pd-sec-body">
+                  <div className="pd-loc">
+                    <div className="pd-loc-addr">{fullAddress || "—"}</div>
+                    <div className="pd-loc-meta">
+                      {data.pincode ? `PIN ${data.pincode}` : "PIN —"}
+                      {data.latitude && data.longitude
+                        ? ` · ${data.latitude}, ${data.longitude}`
+                        : ""}
+                    </div>
+                    {mapHref ? (
+                      <a
+                        className="lp-btn lp-btn-ghost sm"
+                        href={mapHref}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <FaExternalLinkAlt size={11} />
+                        Open in Google Maps
+                      </a>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+
+              {/* ── Floor Plans ── */}
+              <div className="pd-section">
+                <div className="pd-sec-head">
+                  <span className="pd-sec-icon rose">
+                    <FaLayerGroup />
+                  </span>
+                  <div className="pd-sec-meta">
+                    <h3>Floor Plans</h3>
+                    <p>{plans.length} uploaded</p>
+                  </div>
+                </div>
+                <div className="pd-sec-body">
+                  {plans.length > 0 ? (
+                    <div className="pd-gal">
+                      {plans.map((url, i) => (
+                        <button
+                          key={`fp-${i}`}
+                          type="button"
+                          className="pd-gal-btn plan"
+                          title="View floor plan"
+                          onClick={() => setLightbox({ list: plans, index: i })}
+                        >
+                          <img src={resolveImageUrl(url)} alt="" />
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="pd-gal-empty">
+                      No floor plans uploaded.
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* ── Amenities ── */}
+              <div className="pd-section">
+                <div className="pd-sec-head">
+                  <span className="pd-sec-icon green">
+                    <FaCheckCircle />
+                  </span>
+                  <div className="pd-sec-meta">
+                    <h3>Amenities</h3>
+                    <p>
+                      {Array.isArray(data.amenities) ? data.amenities.length : 0}{" "}
+                      selected
+                    </p>
+                  </div>
+                </div>
+                <div className="pd-sec-body">
+                  {Array.isArray(data.amenities) && data.amenities.length > 0 ? (
+                    <div className="pd-amen">
+                      {data.amenities.map((a) => (
+                        <span
+                          key={a.id ?? a.amenity_id}
+                          className="pd-amen-chip"
+                        >
+                          <FaCheck size={9} />
+                          {a.amenity_name}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="pd-gal-empty">No amenities selected.</div>
+                  )}
+                </div>
               </div>
             </div>
-          </>
+
+            {/* ══════════ RIGHT COLUMN — INQUIRIES ══════════ */}
+            <div className="pd2-right">
+              <div className="pd2-inq-head">
+                <span className="pd2-inq-ic">
+                  <FaComments />
+                </span>
+                <div className="pd2-inq-titles">
+                  <h3>Property Inquiries</h3>
+                  <p>Inquiries for #{data.id} only</p>
+                </div>
+                <span className="pd2-inq-badge">
+                  {inquiries.length} Inquir{inquiries.length === 1 ? "y" : "ies"}
+                </span>
+              </div>
+
+              <div className="pd2-tabs">
+                {["All", ...ENQ_STATUSES].map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    className={`pd2-tab ${enqTab === t ? "on" : ""}`}
+                    onClick={() => {
+                      setEnqTab(t);
+                      setMenuId(null);
+                    }}
+                  >
+                    {t} <span>({enqCounts[t] ?? 0})</span>
+                  </button>
+                ))}
+              </div>
+
+              {visibleInquiries.length > 0 ? (
+                <div className="pd2-inq-list">
+                  {visibleInquiries.map((q) => {
+                    const st = q.status || "New";
+                    return (
+                      <div key={q.id} className="pd2-inq-row">
+                        <div className="pd2-inq-avatar">{initialsOf(q.name)}</div>
+                        <div className="pd2-inq-main">
+                          <div className="pd2-inq-name">
+                            {q.name || "Guest buyer"}
+                          </div>
+                          {q.phone ? (
+                            <a
+                              className="pd2-inq-phone"
+                              href={`tel:${q.phone}`}
+                              title="Call"
+                            >
+                              <FaPhone size={9} />
+                              {q.phone}
+                            </a>
+                          ) : (
+                            <span className="pd2-inq-phone off">No phone</span>
+                          )}
+                          {q.message ? (
+                            <div
+                              className="pd2-inq-msg"
+                              title={q.message}
+                            >
+                              {q.message}
+                            </div>
+                          ) : null}
+                        </div>
+                        <div className="pd2-inq-side">
+                          <span className="pd2-inq-when">
+                            {fmtWhen(q.created_at)}
+                          </span>
+                          <StatusPill tone={enqTone(st)}>{st}</StatusPill>
+                          <button
+                            type="button"
+                            className="pd2-inq-menu-btn"
+                            title="Change status"
+                            aria-label="Change inquiry status"
+                            onClick={() =>
+                              setMenuId(menuId === q.id ? null : q.id)
+                            }
+                          >
+                            <FaEllipsisH size={11} />
+                          </button>
+                          {menuId === q.id ? (
+                            <>
+                              <button
+                                type="button"
+                                className="pd2-menu-backdrop"
+                                aria-label="Close menu"
+                                onClick={() => setMenuId(null)}
+                              />
+                              <div className="pd2-menu">
+                                <div className="pd2-menu-label">
+                                  Mark as
+                                </div>
+                                {ENQ_STATUSES.map((s) => (
+                                  <button
+                                    key={s}
+                                    type="button"
+                                    className={`pd2-menu-item ${
+                                      st === s ? "on" : ""
+                                    }`}
+                                    onClick={() => changeStatus(q, s)}
+                                  >
+                                    <StatusPill tone={enqTone(s)}>{s}</StatusPill>
+                                    {st === s ? (
+                                      <FaCheck size={10} className="pd2-menu-chk" />
+                                    ) : null}
+                                  </button>
+                                ))}
+                              </div>
+                            </>
+                          ) : null}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="pd2-inq-empty">
+                  <FaComments size={22} />
+                  <p>
+                    {inquiries.length === 0
+                      ? "No enquiries yet on this property."
+                      : `No ${enqTab} inquiries.`}
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
         ) : null}
       </Modal>
 
