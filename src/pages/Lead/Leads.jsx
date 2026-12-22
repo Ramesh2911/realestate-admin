@@ -205,7 +205,6 @@ const Leads = () => {
   const [delTarget, setDelTarget] = useState(null);
   const [delBusy, setDelBusy] = useState(false);
   const [viewInt, setViewInt] = useState(null);
-  // eslint-disable-next-line no-unused-vars -- restored when property popup returns
   const [propModal, setPropModal] = useState(null); // { loading, data, error }
   const dq = useDebounced(q, 300);
 
@@ -1816,13 +1815,12 @@ const Leads = () => {
       </Modal>
       )}
 
-      {/* [Simplified Leads] property details popup disabled
+      {/* Property details popup — left: details, right: enquirers */}
       <LeadPropertyDetailsModal
         open={!!propModal}
         propertyId={propModal?.id}
         onClose={() => setPropModal(null)}
       />
-      */}
     </div>
   );
 };
