@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { toast } from "react-toastify";
+import { propertyCode } from "../utils/propertyCode";
 import {
   FaBuilding,
   FaCheckCircle,
@@ -274,9 +275,9 @@ const LeadPropertyDetailsModal = ({ open, propertyId, onClose }) => {
         title="Property Details"
         sub={
           data
-            ? `Listing #${data.id}`
+            ? `Listing ${propertyCode(data.id)}`
             : propertyId
-              ? `Listing #${propertyId}`
+              ? `Listing ${propertyCode(propertyId)}`
               : ""
         }
       >
@@ -633,7 +634,7 @@ const LeadPropertyDetailsModal = ({ open, propertyId, onClose }) => {
                 </span>
                 <div className="pd2-inq-titles">
                   <h3>Property Inquiries</h3>
-                  <p>Inquiries for #{data.id} only</p>
+                  <p>Inquiries for {propertyCode(data.id)} only</p>
                 </div>
                 <span className="pd2-inq-badge">
                   {inquiries.length} Inquir{inquiries.length === 1 ? "y" : "ies"}

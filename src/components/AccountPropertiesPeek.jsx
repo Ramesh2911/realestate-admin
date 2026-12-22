@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { FaHome, FaExternalLinkAlt } from "react-icons/fa";
 import { getPropertyApi } from "../services/auth.api";
 import { fmtNum } from "../utils/list";
+import { propertyCode } from "../utils/propertyCode";
 
 const fmtPrice = (v) => {
   const n = Number(String(v ?? "").replace(/[^0-9.]/g, "")) || 0;
@@ -89,7 +90,7 @@ export default function AccountPropertiesPeek({ userId }) {
           {state.rows.map((p) => (
             <div className="lp-peek-row" key={p.id}>
               <div className="lp-peek-title">
-                {p.property_title || `Property #${p.id}`}
+                {p.property_title || `Property ${propertyCode(p.id)}`}
               </div>
               <div className="lp-peek-meta">
                 {p.city || "Location N/A"} · {fmtPrice(p.price)}
