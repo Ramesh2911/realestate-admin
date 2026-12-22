@@ -313,25 +313,6 @@ const AllProperties = () => {
     ];
   }, [meta, properties]);
 
-  const isReviewed = useCallback(
-    (row) => {
-      const adminA = row.admin_a_status || "Pending";
-      const adminB = row.admin_b_status || "Pending";
-      const superAdmin = row.super_admin_status || "Pending";
-
-      if (roleId === 2) return adminA !== "Pending";
-      if (roleId === 3) return adminB !== "Pending";
-      if (roleId === 1) {
-        const consensus =
-          (adminA === "Approved" && adminB === "Approved") ||
-          (adminA === "Rejected" && adminB === "Rejected");
-        return consensus || superAdmin !== "Pending";
-      }
-      return false;
-    },
-    [roleId]
-  );
-
   useEffect(() => {
     if (!lightbox) return undefined;
     const onKey = (e) => {
@@ -722,30 +703,46 @@ const AllProperties = () => {
               />
             </button>
           )}
-          {!isReviewed(r) ? (
-            <>
-              <button
-                type="button"
-                className="lp-icon-btn tone-green"
-                title="Approve entry"
-                aria-label={`Approve property ${r.id}`}
-                onClick={() => handleApprove(r.id)}
-              >
-                <FaCheck />
-              </button>
-              <button
-                type="button"
-                className="lp-icon-btn tone-red"
-                title="Reject entry"
-                aria-label={`Reject property ${r.id}`}
-                onClick={() => handleReject(r.id)}
-              >
-                <FaTimes />
-              </button>
-            </>
-          ) : (
-            <StatusPill tone="slate">Reviewed</StatusPill>
-          )}
+          {(() => {
+            const own =
+              roleId === 1
+                ? r.super_admin_status || "Pending"
+                : roleId === 2
+                  ? r.admin_a_status || "Pending"
+                  : roleId === 3
+                    ? r.admin_b_status || "Pending"
+                    : "Pending";
+            return (
+              <>
+                <button
+                  type="button"
+                  className="lp-icon-btn tone-green"
+                  title={
+                    own === "Approved"
+                      ? "Approved — click to change decision"
+                      : "Approve entry"
+                  }
+                  aria-label={`Approve property ${r.id}`}
+                  onClick={() => handleApprove(r.id)}
+                >
+                  <FaCheck />
+                </button>
+                <button
+                  type="button"
+                  className="lp-icon-btn tone-red"
+                  title={
+                    own === "Rejected"
+                      ? "Rejected — click to change decision"
+                      : "Reject entry"
+                  }
+                  aria-label={`Reject property ${r.id}`}
+                  onClick={() => handleReject(r.id)}
+                >
+                  <FaTimes />
+                </button>
+              </>
+            );
+          })()}
           <button
             type="button"
             className="lp-icon-btn tone-red"
