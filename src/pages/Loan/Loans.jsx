@@ -133,6 +133,7 @@ const Loans = () => {
     {
       key: "phone",
       label: "Phone",
+      width: "160px",
       cell: (r) =>
         r.phone ? (
           <a className="ln-link" href={`tel:${r.phone}`} title="Call applicant">
@@ -149,6 +150,7 @@ const Loans = () => {
       sortable: true,
       sortValue: (r) => Number(r.amount) || 0,
       align: "right",
+      width: "165px",
       cell: (r) => (
         <span className="ln-amt">
           <FaMoneyBillWave size={10} />
@@ -167,6 +169,8 @@ const Loans = () => {
     {
       key: "actions",
       label: "Actions",
+      align: "center",
+      width: "90px",
       cell: (r) => (
         <div className="lp-actions-cell">
           <button
