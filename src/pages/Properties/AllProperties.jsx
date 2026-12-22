@@ -734,8 +734,8 @@ const AllProperties = () => {
               >
                 <FaShieldAlt
                   style={{
-                    color: Number(r.is_verified) ? "#16a34a" : undefined,
-                    fill: Number(r.is_verified) ? "#16a34a" : "none",
+                    color: Number(r.is_verified) ? "#16a34a" : "var(--primary-blue)",
+                    fill: Number(r.is_verified) ? "#16a34a" : "currentColor",
                   }}
                 />
               </button>
