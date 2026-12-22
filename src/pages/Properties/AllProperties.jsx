@@ -703,46 +703,50 @@ const AllProperties = () => {
               />
             </button>
           )}
-          {(() => {
-            const own =
-              roleId === 1
-                ? r.super_admin_status || "Pending"
-                : roleId === 2
-                  ? r.admin_a_status || "Pending"
-                  : roleId === 3
-                    ? r.admin_b_status || "Pending"
-                    : "Pending";
-            return (
-              <>
-                <button
-                  type="button"
-                  className="lp-icon-btn tone-green"
-                  title={
-                    own === "Approved"
-                      ? "Approved — click to change decision"
-                      : "Approve entry"
-                  }
-                  aria-label={`Approve property ${r.id}`}
-                  onClick={() => handleApprove(r.id)}
-                >
-                  <FaCheck />
-                </button>
-                <button
-                  type="button"
-                  className="lp-icon-btn tone-red"
-                  title={
-                    own === "Rejected"
-                      ? "Rejected — click to change decision"
-                      : "Reject entry"
-                  }
-                  aria-label={`Reject property ${r.id}`}
-                  onClick={() => handleReject(r.id)}
-                >
-                  <FaTimes />
-                </button>
-              </>
-            );
-          })()}
+          {statusGroup(statusOf(r)) === "Approved" ? (
+            <StatusPill tone="green">Verified</StatusPill>
+          ) : (
+            (() => {
+              const own =
+                roleId === 1
+                  ? r.super_admin_status || "Pending"
+                  : roleId === 2
+                    ? r.admin_a_status || "Pending"
+                    : roleId === 3
+                      ? r.admin_b_status || "Pending"
+                      : "Pending";
+              return (
+                <>
+                  <button
+                    type="button"
+                    className="lp-icon-btn tone-green"
+                    title={
+                      own === "Approved"
+                        ? "Approved — click to change decision"
+                        : "Approve entry"
+                    }
+                    aria-label={`Approve property ${r.id}`}
+                    onClick={() => handleApprove(r.id)}
+                  >
+                    <FaCheck />
+                  </button>
+                  <button
+                    type="button"
+                    className="lp-icon-btn tone-red"
+                    title={
+                      own === "Rejected"
+                        ? "Rejected — click to change decision"
+                        : "Reject entry"
+                    }
+                    aria-label={`Reject property ${r.id}`}
+                    onClick={() => handleReject(r.id)}
+                  >
+                    <FaTimes />
+                  </button>
+                </>
+              );
+            })()
+          )}
           <button
             type="button"
             className="lp-icon-btn tone-red"
