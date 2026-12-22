@@ -311,7 +311,7 @@ const LeadPropertyDetailsModal = ({ open, propertyId, onClose }) => {
                     <StatusPill tone={statusTone(data.property_status)}>
                       {data.property_status || "Pending"}
                     </StatusPill>
-                    {data.property_status === "Approved" ? (
+                    {Number(data.is_verified) ? (
                       <StatusPill tone="green">
                         <FaCheck size={9} style={{ marginRight: 4 }} />
                         Verified

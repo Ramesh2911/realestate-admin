@@ -23,6 +23,7 @@ export const PROPERTY = {
   REJECT: (id) => `/properties/admin/reject/${id}`,
   STATUS: (id) => `/properties/admin/status/${id}`,
   FEATURED: (id) => `/properties/admin/featured/${id}`,
+  VERIFY: (id) => `/properties/admin/verify/${id}`,
   DELETE: (id) => `/properties/delete/${id}`,
   CATEGORIES: "/properties/categories",
   AMENITIES: "/properties/amenities",
