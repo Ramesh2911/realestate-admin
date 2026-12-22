@@ -111,9 +111,9 @@ const resolveImageUrl = (src) => {
 };
 
 const fmtDate = (v) => {
-  if (!v) return "—";
+  if (!v) return "â€”";
   const d = new Date(v);
-  if (Number.isNaN(d.getTime())) return "—";
+  if (Number.isNaN(d.getTime())) return "â€”";
   return d.toLocaleDateString("en-IN", {
     day: "numeric",
     month: "short",
@@ -169,29 +169,34 @@ const emptyForm = {
 const budgetLabel = (r) => {
   const min = Number(r.min_budget) || 0;
   const max = Number(r.max_budget) || 0;
-  if (min && max) return `${formatCr(min)} – ${formatCr(max)}`;
+  if (min && max) return `${formatCr(min)} â€“ ${formatCr(max)}`;
   if (max) return `up to ${formatCr(max)}`;
   if (min) return `from ${formatCr(min)}`;
-  return "—";
+  return "â€”";
 };
 
 const toNum = (v) => (v === "" || v === null || v === undefined ? null : Number(v) || 0);
 
+// [Simplified Leads] flip to true (and restore the toggle) to bring back account-wise UI
+const SHOW_ACCOUNT_UI = false;
+
 const Leads = () => {
   const [tab, setTab] = useState("req");
-  const [view, setView] = useState("account"); // "account" | "property" — point 17
+  // [Simplified Leads] property-wise enquiry groups only â€” account view disabled (code kept for later)
+  const [view, setView] = useState("property"); // "account" | "property" â€” point 17
   const [reqs, setReqs] = useState([]);
   const [interests, setInterests] = useState([]);
   const [news, setNews] = useState([]);
   const [loans, setLoans] = useState([]);
   const [contacts, setContacts] = useState([]);
   const [propGroups, setPropGroups] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false); // [Simplified Leads] account load disabled â€” starts false
   const [propLoading, setPropLoading] = useState(false);
   const [error, setError] = useState(null);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
   const [page, setPage] = useState(1);
+  // eslint-disable-next-line no-unused-vars -- restored when Pager returns
   const [perPage, setPerPage] = useState(10);
   const [formOpen, setFormOpen] = useState(false);
   const [formId, setFormId] = useState(null);
@@ -200,6 +205,7 @@ const Leads = () => {
   const [delTarget, setDelTarget] = useState(null);
   const [delBusy, setDelBusy] = useState(false);
   const [viewInt, setViewInt] = useState(null);
+  // eslint-disable-next-line no-unused-vars -- restored when property popup returns
   const [propModal, setPropModal] = useState(null); // { loading, data, error }
   const dq = useDebounced(q, 300);
 
@@ -255,17 +261,19 @@ const Leads = () => {
     }
   }, []);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+  // [Simplified Leads] account-wise data load disabled â€” re-enable when tabs return
+  // useEffect(() => {
+  //   loadData();
+  // }, [loadData]);
 
   useEffect(() => {
     if (view === "property") loadPropertyView();
   }, [view, loadPropertyView]);
 
   const handleRefresh = () => {
-    setLoading(true);
-    loadData();
+    // [Simplified Leads] account reload disabled
+    // setLoading(true);
+    // loadData();
     if (view === "property") loadPropertyView();
   };
 
@@ -449,10 +457,23 @@ const Leads = () => {
     );
   }, [contacts, dq]);
 
+  // [Simplified Leads] only enquiry leads, only property-linked groups
+  const enquiryGroups = useMemo(
+    () =>
+      propGroups
+        .filter((g) => g.property_id)
+        .map((g) => ({
+          ...g,
+          leads: (g.leads || []).filter((l) => l.lead_type === "enquiry"),
+        }))
+        .filter((g) => (g.leads || []).length > 0),
+    [propGroups]
+  );
+
   const filteredGroups = useMemo(() => {
     const s = dq.trim().toLowerCase();
-    if (!s) return propGroups;
-    return propGroups
+    if (!s) return enquiryGroups;
+    return enquiryGroups
       .map((g) => ({
         ...g,
         leads: (g.leads || []).filter((l) =>
@@ -462,7 +483,7 @@ const Leads = () => {
         ),
       }))
       .filter((g) => (g.leads || []).length > 0);
-  }, [propGroups, dq]);
+  }, [enquiryGroups, dq]);
 
   const filtered =
     tab === "req"
@@ -484,7 +505,7 @@ const Leads = () => {
       { label: "Total Requirements", value: fmtNum(total), icon: FaBullseye, tone: "blue" },
       { label: "Fresh Intake", value: fmtNum(fresh), sub: "awaiting first contact", icon: FaClock, tone: "amber" },
       { label: "Conversions", value: fmtNum(converted), sub: "closed from pipeline", icon: FaCheckCircle, tone: "green" },
-      { label: "Conversion Rate", value: `${rate}%`, sub: "converted ÷ total", icon: FaBolt, tone: "slate" },
+      { label: "Conversion Rate", value: `${rate}%`, sub: "converted Ã· total", icon: FaBolt, tone: "slate" },
     ];
   }, [reqs]);
 
@@ -531,7 +552,7 @@ const Leads = () => {
     const amt = loans.reduce((s, l) => s + (Number(l.amount) || 0), 0);
     return [
       { label: "Loan Applications", value: fmtNum(total), icon: FaMoneyBillWave, tone: "blue" },
-      { label: "Requested Volume", value: `₹${formatCr(amt)}`, sub: "sum of all asks", icon: FaBolt, tone: "green" },
+      { label: "Requested Volume", value: `â‚¹${formatCr(amt)}`, sub: "sum of all asks", icon: FaBolt, tone: "green" },
       { label: "With Email", value: fmtNum(withEmail), sub: "reachable by mail", icon: FaUsers, tone: "slate" },
       { label: "Last 7 Days", value: fmtNum(week), sub: "recent applications", icon: FaClock, tone: "amber" },
     ];
@@ -567,6 +588,7 @@ const Leads = () => {
     ];
   }, [contacts]);
 
+  // eslint-disable-next-line no-unused-vars -- account-wise stats; re-enable with tabs
   const stats =
     tab === "req"
       ? reqStats
@@ -581,18 +603,29 @@ const Leads = () => {
               : newsStats;
 
   const propViewStats = useMemo(() => {
-    const groups = propGroups.length;
-    const total = propGroups.reduce((s, g) => s + (g.leads || []).length, 0);
-    const linked = propGroups.filter((g) => g.property_id).length;
-    const unassigned = total - propGroups.filter((g) => g.property_id)
-      .reduce((s, g) => s + (g.leads || []).length, 0);
+    const groups = enquiryGroups.length;
+    const total = enquiryGroups.reduce((s, g) => s + (g.leads || []).length, 0);
+    const customers = new Set(
+      enquiryGroups.flatMap((g) =>
+        (g.leads || []).map((l) => l.phone || l.email || l.name).filter(Boolean)
+      )
+    ).size;
+    const week = enquiryGroups.reduce(
+      (s, g) =>
+        s +
+        (g.leads || []).filter((l) => {
+          const t = new Date(l.created_at || 0).getTime();
+          return Number.isFinite(t) && Date.now() - t < 7 * 86400000;
+        }).length,
+      0
+    );
     return [
       { label: "Property Groups", value: fmtNum(groups), icon: FaLayerGroup, tone: "blue" },
-      { label: "Linked Listings", value: fmtNum(linked), sub: "with a property ID", icon: FaBuilding, tone: "green" },
-      { label: "Total Leads", value: fmtNum(total), sub: "across all groups", icon: FaBullseye, tone: "slate" },
-      { label: "Unassigned", value: fmtNum(Math.max(0, unassigned)), sub: "no property linked", icon: FaClock, tone: "amber" },
+      { label: "Total Enquiries", value: fmtNum(total), sub: "across all listings", icon: FaBullseye, tone: "green" },
+      { label: "Unique Customers", value: fmtNum(customers), sub: "by phone / email", icon: FaUsers, tone: "slate" },
+      { label: "Last 7 Days", value: fmtNum(week), sub: "recent enquiries", icon: FaClock, tone: "amber" },
     ];
-  }, [propGroups]);
+  }, [enquiryGroups]);
 
   const pills = useMemo(() => {
     const count = (s) => reqs.filter((r) => (r.status || "New") === s).length;
@@ -621,7 +654,7 @@ const Leads = () => {
         <div className="lp-user">
           <Avatar name={r.name} />
           <div style={{ minWidth: 0 }}>
-            <div className="lp-user-name">{r.name || "—"}</div>
+            <div className="lp-user-name">{r.name || "â€”"}</div>
             <div className="lp-cell-sub">{r.email || r.phone || "No contact"}</div>
           </div>
         </div>
@@ -637,7 +670,7 @@ const Leads = () => {
             {r.title || "Untitled requirement"}
           </div>
           <div className="lp-cell-sub">
-            {[r.purpose, r.property_type].filter(Boolean).join(" · ") || "Any preference"}
+            {[r.purpose, r.property_type].filter(Boolean).join(" Â· ") || "Any preference"}
           </div>
         </div>
       ),
@@ -660,7 +693,7 @@ const Leads = () => {
           <div className="lp-cell-sub">
             {[r.beds ? `${r.beds} bed` : "", r.baths ? `${r.baths} bath` : ""]
               .filter(Boolean)
-              .join(" · ") || "Any layout"}
+              .join(" Â· ") || "Any layout"}
           </div>
         </div>
       ),
@@ -759,14 +792,14 @@ const Leads = () => {
                 display: "block",
               }}
             >
-              {r.property_title || "—"}
+              {r.property_title || "â€”"}
             </button>
             <div className="lp-cell-sub">
-              {[r.city, r.address].filter(Boolean).join(" · ") || "Location N/A"}
+              {[r.city, r.address].filter(Boolean).join(" Â· ") || "Location N/A"}
             </div>
           </div>
           {r.price ? (
-            <span className="lp-money">₹{fmtNum(parseMoney(r.price))}</span>
+            <span className="lp-money">â‚¹{fmtNum(parseMoney(r.price))}</span>
           ) : null}
         </div>
       ),
@@ -790,7 +823,7 @@ const Leads = () => {
             {r.message}
           </span>
         ) : (
-          <span className="lp-muted">—</span>
+          <span className="lp-muted">â€”</span>
         ),
     },
     {
@@ -799,7 +832,7 @@ const Leads = () => {
       sortable: true,
       cell: (r) => (
         <div style={{ minWidth: 0 }}>
-          <div className="lp-user-name">{r.owner_name || "—"}</div>
+          <div className="lp-user-name">{r.owner_name || "â€”"}</div>
           <div className="lp-cell-sub">{r.owner_email || ""}</div>
         </div>
       ),
@@ -847,7 +880,7 @@ const Leads = () => {
         <div className="lp-user">
           <Avatar name={r.email} tone="alt" />
           <div style={{ minWidth: 0 }}>
-            <div className="lp-user-name">{r.email || "—"}</div>
+            <div className="lp-user-name">{r.email || "â€”"}</div>
             <div className="lp-cell-sub">
               {tab === "footer" ? "Footer newsletter form" : "Popup / in-page signup"}
             </div>
@@ -908,7 +941,7 @@ const Leads = () => {
         <div className="lp-user">
           <Avatar name={r.name} />
           <div style={{ minWidth: 0 }}>
-            <div className="lp-user-name">{r.name || "—"}</div>
+            <div className="lp-user-name">{r.name || "â€”"}</div>
             <div className="lp-cell-sub">{r.email || r.phone || "No contact"}</div>
           </div>
         </div>
@@ -920,10 +953,10 @@ const Leads = () => {
       sortable: true,
       cell: (r) => (
         <div style={{ minWidth: 0 }}>
-          <div className="lp-user-name">{r.subject || "—"}</div>
+          <div className="lp-user-name">{r.subject || "â€”"}</div>
           <div className="lp-cell-sub" title={r.message || ""}>
             {(r.message || "").slice(0, 80)}
-            {(r.message || "").length > 80 ? "…" : ""}
+            {(r.message || "").length > 80 ? "â€¦" : ""}
           </div>
         </div>
       ),
@@ -933,7 +966,7 @@ const Leads = () => {
       label: "Phone",
       sortable: true,
       width: "130px",
-      cell: (r) => <span className="lp-muted">{r.phone || "—"}</span>,
+      cell: (r) => <span className="lp-muted">{r.phone || "â€”"}</span>,
     },
     {
       key: "created_at",
@@ -961,7 +994,7 @@ const Leads = () => {
         <div className="lp-user">
           <Avatar name={r.name} />
           <div style={{ minWidth: 0 }}>
-            <div className="lp-user-name">{r.name || "—"}</div>
+            <div className="lp-user-name">{r.name || "â€”"}</div>
             <div className="lp-cell-sub">{r.email || r.phone || "No contact"}</div>
           </div>
         </div>
@@ -971,7 +1004,7 @@ const Leads = () => {
       key: "phone",
       label: "Phone",
       sortable: true,
-      cell: (r) => <span className="lp-muted">{r.phone || "—"}</span>,
+      cell: (r) => <span className="lp-muted">{r.phone || "â€”"}</span>,
     },
     {
       key: "amount",
@@ -979,7 +1012,7 @@ const Leads = () => {
       sortable: true,
       sortValue: (r) => Number(r.amount) || 0,
       align: "right",
-      cell: (r) => <span className="lp-money">₹{fmtNum(Number(r.amount) || 0)}</span>,
+      cell: (r) => <span className="lp-money">â‚¹{fmtNum(Number(r.amount) || 0)}</span>,
     },
     {
       key: "created_at",
@@ -992,10 +1025,12 @@ const Leads = () => {
   ];
 
   const TAB_COLUMNS = { req: reqColumns, int: intColumns, news: newsColumns, footer: newsColumns, loan: loanColumns, contact: contactColumns };
+  // eslint-disable-next-line no-unused-vars -- account table; re-enable with tabs
   const columns = TAB_COLUMNS[tab] || reqColumns;
 
   const pages = Math.max(1, Math.ceil(filtered.length / perPage));
   const cur = Math.min(page, pages);
+  // eslint-disable-next-line no-unused-vars -- account table paging; re-enable with tabs
   const slice = filtered.slice((cur - 1) * perPage, cur * perPage);
 
   const exportCsv = () => {
@@ -1073,14 +1108,15 @@ const Leads = () => {
   ];
 
   const TAB_META = {
-    req: { title: "Buyer Requirements", empty: REQ_EMPTY, placeholder: "Search client, title, city or lead ID…" },
-    int: { title: "Property Enquiries", empty: INT_EMPTY, placeholder: "Search buyer, property, city or message…" },
-    news: { title: "Newsletter Subscribers", empty: NEWS_EMPTY, placeholder: "Search email or source…" },
-    loan: { title: "Loan Applications", empty: LOAN_EMPTY, placeholder: "Search applicant, phone or email…" },
-    footer: { title: "Footer Subscribers", empty: FOOTER_EMPTY, placeholder: "Search footer email…" },
-    contact: { title: "Contact Messages", empty: CONTACT_EMPTY, placeholder: "Search name, subject, phone or message…" },
+    req: { title: "Buyer Requirements", empty: REQ_EMPTY, placeholder: "Search client, title, city or lead IDâ€¦" },
+    int: { title: "Property Enquiries", empty: INT_EMPTY, placeholder: "Search buyer, property, city or messageâ€¦" },
+    news: { title: "Newsletter Subscribers", empty: NEWS_EMPTY, placeholder: "Search email or sourceâ€¦" },
+    loan: { title: "Loan Applications", empty: LOAN_EMPTY, placeholder: "Search applicant, phone or emailâ€¦" },
+    footer: { title: "Footer Subscribers", empty: FOOTER_EMPTY, placeholder: "Search footer emailâ€¦" },
+    contact: { title: "Contact Messages", empty: CONTACT_EMPTY, placeholder: "Search name, subject, phone or messageâ€¦" },
   };
   const meta = TAB_META[tab] || TAB_META.req;
+  // eslint-disable-next-line no-unused-vars -- account table count; re-enable with tabs
   const totalCount =
     tab === "req"
       ? reqs.length
@@ -1098,7 +1134,7 @@ const Leads = () => {
     <div className="lp-page">
       <ListHero
         eyebrow="Lead Engine"
-        sub="All inbound leads — requirements, enquiries, newsletters and loans — with account-wise and property-wise views."
+        sub="Property-wise enquiry groups â€” see which listing got how many enquiries, with customer contact details."
         actions={
           <>
             <button
@@ -1135,27 +1171,29 @@ const Leads = () => {
         Lead <span className="lp-accent">Pipeline</span>
       </ListHero>
 
-      {/* Account-wise / Property-wise toggle — point 17 */}
-      <div className="lp-view-toggle" role="group" aria-label="Lead grouping view">
-        <button
-          type="button"
-          className={`lp-view-btn ${view === "account" ? "active" : ""}`}
-          onClick={() => switchView("account")}
-          aria-pressed={view === "account"}
-        >
-          <FaListUl size={12} />
-          Account-wise
-        </button>
-        <button
-          type="button"
-          className={`lp-view-btn ${view === "property" ? "active" : ""}`}
-          onClick={() => switchView("property")}
-          aria-pressed={view === "property"}
-        >
-          <FaLayerGroup size={12} />
-          Property-wise
-        </button>
-      </div>
+      {/* [Simplified Leads] account/property view toggle disabled â€” page is property-wise only */}
+      {SHOW_ACCOUNT_UI && (
+        <div className="lp-view-toggle" role="group" aria-label="Lead grouping view">
+          <button
+            type="button"
+            className={`lp-view-btn ${view === "account" ? "active" : ""}`}
+            onClick={() => switchView("account")}
+            aria-pressed={view === "account"}
+          >
+            <FaListUl size={12} />
+            Account-wise
+          </button>
+          <button
+            type="button"
+            className={`lp-view-btn ${view === "property" ? "active" : ""}`}
+            onClick={() => switchView("property")}
+            aria-pressed={view === "property"}
+          >
+            <FaLayerGroup size={12} />
+            Property-wise
+          </button>
+        </div>
+      )}
 
       {view === "account" && (
         <div className="lp-tabs" role="tablist" aria-label="Lead views">
@@ -1175,14 +1213,14 @@ const Leads = () => {
         </div>
       )}
 
-      <StatGrid stats={view === "property" ? propViewStats : stats} />
+      <StatGrid stats={propViewStats} />
 
       <Toolbar
         search={q}
         onSearch={onSearch}
         placeholder={
           view === "property"
-            ? "Search name, email, title or city in grouped leads…"
+            ? "Search name, email, title or city in grouped leadsâ€¦"
             : meta.placeholder
         }
         pills={view === "account" && tab === "req" ? pills : undefined}
@@ -1207,7 +1245,7 @@ const Leads = () => {
               <div className="lp-panel-title">Leads grouped by property</div>
               <div className="lp-panel-sub">
                 {propLoading
-                  ? "Loading…"
+                  ? "Loadingâ€¦"
                   : `${fmtNum(filteredGroups.length)} property group${filteredGroups.length === 1 ? "" : "s"}`}
               </div>
             </div>
@@ -1218,7 +1256,7 @@ const Leads = () => {
               <div className="lp-state-icon">
                 <FaSyncAlt className="lp-spin" />
               </div>
-              <h3>Loading property groups…</h3>
+              <h3>Loading property groupsâ€¦</h3>
             </div>
           ) : filteredGroups.length === 0 ? (
             <div className="lp-state">
@@ -1235,23 +1273,53 @@ const Leads = () => {
                   <div className="lp-prop-group-head">
                     <div className="lp-prop-group-title">
                       {g.property_id ? propertyCode(g.property_id) : "Unassigned leads"}
+                      {g.leads?.[0]?.title ? (
+                        <span className="lp-muted"> Â· {g.leads[0].title}</span>
+                      ) : null}
                     </div>
                     <span className="lp-tab-count">{fmtNum((g.leads || []).length)}</span>
                   </div>
                   <div className="lp-prop-group-rows">
                     {(g.leads || []).map((l) => (
                       <div key={`${l.lead_type}-${l.id}`} className="lp-prop-lead-row">
-                        <StatusPill tone={l.lead_type === "enquiry" ? "blue" : l.lead_type === "loan" ? "amber" : l.lead_type === "newsletter" ? "green" : "slate"}>
-                          {l.lead_type}
-                        </StatusPill>
-                        <div className="lp-prop-lead-main">
-                          <div className="lp-user-name">{l.name || l.email || "—"}</div>
-                          <div className="lp-cell-sub">
-                            {[l.title, l.city].filter(Boolean).join(" · ") || "—"}
+                        <StatusPill tone="blue">{l.lead_type}</StatusPill>
+                        <div className="lp-prop-lead-main lp-user">
+                          {l.buyer_profile_image ? (
+                            <img
+                              className="lp-lead-photo"
+                              src={resolveImageUrl(`/uploads/profile/${l.buyer_profile_image}`)}
+                              alt=""
+                              onError={(e) => {
+                                e.currentTarget.style.display = "none";
+                              }}
+                            />
+                          ) : (
+                            <Avatar name={l.name || l.email} tone="alt" />
+                          )}
+                          <div style={{ minWidth: 0 }}>
+                            <div className="lp-user-name">{l.name || "â€”"}</div>
+                            <div className="lp-cell-sub">
+                              {[l.title, l.city].filter(Boolean).join(" Â· ")}
+                            </div>
                           </div>
                         </div>
-                        <div className="lp-cell-sub">{l.phone || l.email || ""}</div>
+                        <div className="lp-prop-lead-contact">
+                          {l.phone ? (
+                            <a className="ln-link" href={`tel:${l.phone}`}>
+                              {l.phone}
+                            </a>
+                          ) : null}
+                          {l.email ? (
+                            <a className="ln-link" href={`mailto:${l.email}`}>
+                              {l.email}
+                            </a>
+                          ) : null}
+                          {!l.phone && !l.email ? (
+                            <span className="lp-muted">No contact</span>
+                          ) : null}
+                        </div>
                         <span className="lp-muted">{fmtWhen(l.created_at)}</span>
+                        {/* [Simplified Leads] property popup eye disabled
                         {l.lead_type === "enquiry" && l.property_id ? (
                           <button
                             type="button"
@@ -1263,6 +1331,7 @@ const Leads = () => {
                             <FaEye />
                           </button>
                         ) : null}
+                        */}
                       </div>
                     ))}
                   </div>
@@ -1272,46 +1341,12 @@ const Leads = () => {
           )}
         </div>
       ) : (
-        <>
-          <div className="lp-panel">
-            <div className="lp-panel-head">
-              <div>
-                <div className="lp-panel-title">{meta.title}</div>
-                <div className="lp-panel-sub">
-                  {loading
-                    ? "Loading…"
-                    : `${fmtNum(filtered.length)} of ${fmtNum(totalCount)} records`}
-                </div>
-              </div>
-            </div>
-
-            <ListTable
-              columns={columns}
-              rows={slice}
-              rowKey={(r) => r.id}
-              loading={loading}
-              error={error}
-              onRetry={handleRefresh}
-              empty={meta.empty}
-              initialSort={{ key: "created_at", dir: "desc" }}
-            />
-
-            {!loading && !error && filtered.length > 0 && (
-              <Pager
-                total={filtered.length}
-                page={cur}
-                onPage={setPage}
-                perPage={perPage}
-                onPerPage={(n) => {
-                  setPerPage(n);
-                  setPage(1);
-                }}
-              />
-            )}
-          </div>
-        </>
+        // [Simplified Leads] account-wise table disabled â€” restore when tabs return
+        null
       )}
 
+      {/* [Simplified Leads] requirement form modal disabled â€” restore when tabs return */}
+      {SHOW_ACCOUNT_UI && (
       <Modal
         open={formOpen}
         onClose={() => setFormOpen(false)}
@@ -1319,8 +1354,8 @@ const Leads = () => {
         title={formId ? "Edit Requirement" : "New Requirement"}
         sub={
           formId
-            ? `Lead #LD-${formId} · updates sync to the pipeline instantly`
-            : "Capture a buyer's brief — budgets, layout and city preferences."
+            ? `Lead #LD-${formId} Â· updates sync to the pipeline instantly`
+            : "Capture a buyer's brief â€” budgets, layout and city preferences."
         }
         footer={
           <>
@@ -1424,7 +1459,7 @@ const Leads = () => {
           </div>
 
           <div className="lp-field">
-            <label htmlFor="ld-min">Min Budget (₹)</label>
+            <label htmlFor="ld-min">Min Budget (â‚¹)</label>
             <input
               id="ld-min"
               type="number"
@@ -1435,7 +1470,7 @@ const Leads = () => {
             />
           </div>
           <div className="lp-field">
-            <label htmlFor="ld-max">Max Budget (₹)</label>
+            <label htmlFor="ld-max">Max Budget (â‚¹)</label>
             <input
               id="ld-max"
               type="number"
@@ -1536,12 +1571,15 @@ const Leads = () => {
               id="ld-notes"
               value={form.notes}
               onChange={(e) => setF("notes", e.target.value)}
-              placeholder="Anything else the team should know…"
+              placeholder="Anything else the team should knowâ€¦"
             />
           </div>
         </form>
       </Modal>
+      )}
 
+      {/* [Simplified Leads] delete confirm disabled */}
+      {SHOW_ACCOUNT_UI && (
       <Confirm
         open={!!delTarget}
         title={delTarget?.__kind === "newsletter" ? "Remove this subscriber?" : "Delete this requirement?"}
@@ -1551,9 +1589,9 @@ const Leads = () => {
               ? `${delTarget.email || "This email"} will be removed from the ${
                   isFooterSub(delTarget) ? "footer" : "newsletter"
                 } list. This cannot be undone.`
-              : `#${delTarget.name || "this client"} — “${
+              : `#${delTarget.name || "this client"} â€” â€œ${
                   delTarget.title || "Untitled requirement"
-                }” will be removed from the pipeline. This cannot be undone.`
+                }â€ will be removed from the pipeline. This cannot be undone.`
             : ""
         }
         confirmLabel="Delete"
@@ -1562,16 +1600,19 @@ const Leads = () => {
         onConfirm={confirmDelete}
         onCancel={() => setDelTarget(null)}
       />
+      )}
 
+      {/* [Simplified Leads] interest record modal disabled */}
+      {SHOW_ACCOUNT_UI && (
       <Modal
         open={!!viewInt}
         onClose={() => setViewInt(null)}
         title="Interest Record"
-        sub={viewInt ? `#IN-${viewInt.id} · property inquiry` : ""}
+        sub={viewInt ? `#IN-${viewInt.id} Â· property inquiry` : ""}
       >
         {viewInt && (
           <>
-            {/* ── Buyer hero ── */}
+            {/* â”€â”€ Buyer hero â”€â”€ */}
             <div className="ir-hero">
               <div className="ir-hero-top">
                 <div className="ir-avatar">{irInitials(viewInt.buyer_name)}</div>
@@ -1636,7 +1677,7 @@ const Leads = () => {
               </div>
             </div>
 
-            {/* ── Property card ── */}
+            {/* â”€â”€ Property card â”€â”€ */}
             {viewInt.property_id ? (
               <div className="ir-prop">
                 <div className="ir-prop-img">
@@ -1659,7 +1700,7 @@ const Leads = () => {
                     <span className="ir-prop-price">
                       <FaRupeeSign size={10} />
                       {viewInt.price
-                        ? `₹${fmtNum(parseMoney(viewInt.price))}`
+                        ? `â‚¹${fmtNum(parseMoney(viewInt.price))}`
                         : "Price on request"}
                     </span>
                     <span className="ir-prop-loc">
@@ -1684,7 +1725,7 @@ const Leads = () => {
               </div>
             ) : null}
 
-            {/* ── Status steps ── */}
+            {/* â”€â”€ Status steps â”€â”€ */}
             <div className="ir-steps">
               {["New", "Contacted", "Converted"].map((s, i) => {
                 const order = ["New", "Contacted", "Converted"];
@@ -1695,40 +1736,40 @@ const Leads = () => {
                     : cur >= 0 && i <= cur;
                 return (
                   <div key={s} className={`ir-step ${on ? "on" : ""}`}>
-                    <i>{on && cur === i ? "●" : i + 1}</i>
+                    <i>{on && cur === i ? "â—" : i + 1}</i>
                     <span>{s}</span>
                   </div>
                 );
               })}
               {viewInt.status === "Lost" ? (
                 <div className="ir-step on lost">
-                  <i>×</i>
+                  <i>Ã—</i>
                   <span>Lost</span>
                 </div>
               ) : null}
             </div>
 
-            {/* ── Facts ── */}
+            {/* â”€â”€ Facts â”€â”€ */}
             <div className="ir-facts">
               <div className="ir-fact">
                 <span className="k">Received</span>
                 <span className="v">
                   {fmtWhen(viewInt.created_at)}
-                  <em> · {fmtDate(viewInt.created_at)}</em>
+                  <em> Â· {fmtDate(viewInt.created_at)}</em>
                 </span>
               </div>
               <div className="ir-fact">
                 <span className="k">Valuation</span>
                 <span className="v">
                   {viewInt.price
-                    ? `₹${fmtNum(parseMoney(viewInt.price))}`
-                    : "—"}
+                    ? `â‚¹${fmtNum(parseMoney(viewInt.price))}`
+                    : "â€”"}
                 </span>
               </div>
               <div className="ir-fact">
                 <span className="k">Property Owner</span>
                 <span className="v">
-                  {viewInt.owner_name || "—"}
+                  {viewInt.owner_name || "â€”"}
                   {viewInt.owner_phone ? (
                     <a
                       className="ir-owner-call"
@@ -1745,12 +1786,12 @@ const Leads = () => {
                 <span className="k">Location</span>
                 <span className="v">
                   {[viewInt.address, viewInt.city].filter(Boolean).join(", ") ||
-                    "—"}
+                    "â€”"}
                 </span>
               </div>
             </div>
 
-            {/* ── Message ── */}
+            {/* â”€â”€ Message â”€â”€ */}
             <div className="ir-msg">
               <div className="k">Buyer Message</div>
               <p>
@@ -1760,13 +1801,15 @@ const Leads = () => {
           </>
         )}
       </Modal>
+      )}
 
-      {/* Property details popup — premium modal with full details + enquiries */}
+      {/* [Simplified Leads] property details popup disabled
       <LeadPropertyDetailsModal
         open={!!propModal}
         propertyId={propModal?.id}
         onClose={() => setPropModal(null)}
       />
+      */}
     </div>
   );
 };
