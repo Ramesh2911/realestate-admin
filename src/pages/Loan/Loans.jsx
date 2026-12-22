@@ -144,19 +144,6 @@ const Loans = () => {
         ),
     },
     {
-      key: "email",
-      label: "Email",
-      cell: (r) =>
-        r.email ? (
-          <a className="ln-link" href={`mailto:${r.email}`} title="Email applicant">
-            <FaEnvelope size={9} />
-            {r.email}
-          </a>
-        ) : (
-          <span className="lp-muted">Not provided</span>
-        ),
-    },
-    {
       key: "amount",
       label: "Loan Amount",
       sortable: true,
