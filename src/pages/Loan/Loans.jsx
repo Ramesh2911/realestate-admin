@@ -6,7 +6,11 @@ import {
   FaEye,
   FaSyncAlt,
   FaDownload,
+  FaPhone,
+  FaEnvelope,
+  FaCopy,
 } from "react-icons/fa";
+import { toast } from "react-toastify";
 import { getLoansApi } from "../../services/auth.api";
 import {
   ListHero,
@@ -16,8 +20,15 @@ import {
   Pager,
   Modal,
   Avatar,
+  StatusPill,
 } from "../../components/ListUI";
-import { useDebounced, fmtNum, downloadCsv, fmtWhen } from "../../utils/list";
+import {
+  useDebounced,
+  fmtNum,
+  downloadCsv,
+  fmtWhen,
+  getInitials,
+} from "../../utils/list";
 
 const EMPTY = {
   title: "No loan applications found",
@@ -90,13 +101,20 @@ const Loans = () => {
     ];
   }, [loans]);
 
+  const copyPhone = (phone) => {
+    navigator.clipboard
+      ?.writeText(phone)
+      .then(() => toast.success("Phone number copied."))
+      .catch(() => toast.error("Could not copy phone number."));
+  };
+
   const columns = [
     {
       key: "id",
       label: "Loan ID",
       sortable: true,
       width: "110px",
-      cell: (r) => <span className="lp-id">#LN-{r.id}</span>,
+      cell: (r) => <span className="ln-id">LN-{r.id}</span>,
     },
     {
       key: "name",
@@ -117,7 +135,10 @@ const Loans = () => {
       label: "Phone",
       cell: (r) =>
         r.phone ? (
-          <span className="lp-nowrap">{r.phone}</span>
+          <a className="ln-link" href={`tel:${r.phone}`} title="Call applicant">
+            <FaPhone size={9} />
+            {r.phone}
+          </a>
         ) : (
           <span className="lp-muted">Not provided</span>
         ),
@@ -127,7 +148,10 @@ const Loans = () => {
       label: "Email",
       cell: (r) =>
         r.email ? (
-          <span className="lp-nowrap">{r.email}</span>
+          <a className="ln-link" href={`mailto:${r.email}`} title="Email applicant">
+            <FaEnvelope size={9} />
+            {r.email}
+          </a>
         ) : (
           <span className="lp-muted">Not provided</span>
         ),
@@ -138,7 +162,12 @@ const Loans = () => {
       sortable: true,
       sortValue: (r) => Number(r.amount) || 0,
       align: "right",
-      cell: (r) => <span className="lp-money">{fmtInr(r.amount)}</span>,
+      cell: (r) => (
+        <span className="ln-amt">
+          <FaMoneyBillWave size={10} />
+          {fmtInr(r.amount)}
+        </span>
+      ),
     },
     {
       key: "created_at",
@@ -223,6 +252,13 @@ const Loans = () => {
         search={q}
         onSearch={onSearch}
         placeholder="Search by name, phone, email or loan ID…"
+        side={
+          !loading && !error && (
+            <span className="ln-count">
+              {fmtNum(filtered.length)} of {fmtNum(loans.length)} applications
+            </span>
+          )
+        }
       />
 
       <div className="lp-panel">
@@ -265,35 +301,121 @@ const Loans = () => {
       <Modal
         open={!!view}
         onClose={() => setView(null)}
+        size="lg"
         title="Loan Application"
         sub={view ? `#LN-${view.id} · website submission` : ""}
+        footer={
+          view && (
+            <div className="ln-foot">
+              {view.phone && (
+                <a className="lp-btn lp-btn-primary" href={`tel:${view.phone}`}>
+                  <FaPhone size={12} />
+                  Call applicant
+                </a>
+              )}
+              {view.email && (
+                <a className="lp-btn lp-btn-ghost" href={`mailto:${view.email}`}>
+                  <FaEnvelope size={12} />
+                  Email applicant
+                </a>
+              )}
+              <button
+                type="button"
+                className="lp-btn lp-btn-ghost"
+                onClick={() => setView(null)}
+              >
+                Close
+              </button>
+            </div>
+          )
+        }
       >
         {view && (
-          <>
-            <div className="lp-profile-hero">
-              <Avatar name={view.name} lg />
-              <div className="lp-profile-name">{view.name || "—"}</div>
-              <div className="lp-profile-mail">{view.email || "No email on file"}</div>
+          <div className="ln-view">
+            {/* ── Gradient hero ── */}
+            <div className="ln-hero">
+              <div className="ln-hero-top">
+                <div className="ln-avatar">{getInitials(view.name)}</div>
+                <div className="ln-hero-id">
+                  <div className="ln-name">{view.name || "—"}</div>
+                  <div className="ln-mail">{view.email || "No email on file"}</div>
+                </div>
+                <StatusPill tone="blue">Received</StatusPill>
+              </div>
+              <div className="ln-chips">
+                <span className="ln-chip">LN-{view.id}</span>
+                <span className="ln-chip">{fmtWhen(view.created_at)}</span>
+                {view.phone && <span className="ln-chip">{view.phone}</span>}
+              </div>
+              <div className="ln-acts">
+                {view.phone && (
+                  <a className="ln-act call" href={`tel:${view.phone}`}>
+                    <FaPhone size={12} />
+                    Call
+                  </a>
+                )}
+                {view.email && (
+                  <a className="ln-act mail" href={`mailto:${view.email}`}>
+                    <FaEnvelope size={12} />
+                    Email
+                  </a>
+                )}
+                {view.phone && (
+                  <button
+                    type="button"
+                    className="ln-act"
+                    onClick={() => copyPhone(view.phone)}
+                  >
+                    <FaCopy size={12} />
+                    Copy
+                  </button>
+                )}
+              </div>
             </div>
-            <div className="lp-profile-grid">
-              <div className="lp-info-card">
+
+            {/* ── Amount spotlight ── */}
+            <div className="ln-amount">
+              <div className="ln-amount-k">Requested Loan Amount</div>
+              <div className="ln-amount-v">{fmtInr(view.amount)}</div>
+              <div className="ln-amount-note">Sanction subject to lender approval</div>
+            </div>
+
+            {/* ── Pipeline stepper (visual — status not stored in DB) ── */}
+            <div className="ln-steps">
+              <div className="ln-step on">
+                <i>1</i>
+                <span>Received</span>
+              </div>
+              <div className="ln-step">
+                <i>2</i>
+                <span>Under Review</span>
+              </div>
+              <div className="ln-step">
+                <i>3</i>
+                <span>Decision</span>
+              </div>
+            </div>
+
+            {/* ── Fact grid ── */}
+            <div className="ln-facts">
+              <div className="ln-fact">
                 <div className="k">Loan ID</div>
                 <div className="v lp-mono">LN-{view.id}</div>
               </div>
-              <div className="lp-info-card">
+              <div className="ln-fact">
                 <div className="k">Phone</div>
                 <div className="v">{view.phone || "Not provided"}</div>
               </div>
-              <div className="lp-info-card">
+              <div className="ln-fact">
                 <div className="k">Loan Amount</div>
                 <div className="v">{fmtInr(view.amount)}</div>
               </div>
-              <div className="lp-info-card">
+              <div className="ln-fact">
                 <div className="k">Applied On</div>
                 <div className="v">{fmtWhen(view.created_at)}</div>
               </div>
             </div>
-          </>
+          </div>
         )}
       </Modal>
     </div>
