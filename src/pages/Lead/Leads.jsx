@@ -725,7 +725,7 @@ const Leads = () => {
           <Avatar name={r.buyer_name} tone="alt" />
           <div style={{ minWidth: 0 }}>
             <div className="lp-user-name">{r.buyer_name || "Guest buyer"}</div>
-            <div className="lp-cell-sub">{r.buyer_email || r.buyer_phone || "No contact"}</div>
+            <div className="lp-cell-sub">{r.email || r.buyer_email || r.buyer_phone || "No contact"}</div>
           </div>
         </div>
       ),
@@ -1021,7 +1021,7 @@ const Leads = () => {
       downloadCsv(`interests-${day}.csv`, filtered, [
         { label: "Interest ID", value: (r) => `IN-${r.id}` },
         { label: "Buyer", value: (r) => r.buyer_name || "" },
-        { label: "Buyer Email", value: (r) => r.buyer_email || "" },
+        { label: "Buyer Email", value: (r) => r.email || r.buyer_email || "" },
         { label: "Buyer Phone", value: (r) => r.buyer_phone || "" },
         { label: "Property", value: (r) => r.property_title || "" },
         { label: "City", value: (r) => r.city || "" },
@@ -1580,7 +1580,7 @@ const Leads = () => {
                     {viewInt.buyer_name || "Guest buyer"}
                   </div>
                   <div className="ir-mail">
-                    {viewInt.buyer_email || "No email on file"}
+                    {viewInt.email || viewInt.buyer_email || "No email on file"}
                   </div>
                 </div>
                 <StatusPill tone={toneFor(viewInt.status)}>
@@ -1624,10 +1624,10 @@ const Leads = () => {
                 ) : (
                   <span className="ir-act off">No phone provided</span>
                 )}
-                {viewInt.buyer_email ? (
+                {(viewInt.email || viewInt.buyer_email) ? (
                   <a
                     className="ir-act mail"
-                    href={`mailto:${viewInt.buyer_email}`}
+                    href={`mailto:${viewInt.email || viewInt.buyer_email}`}
                   >
                     <FaEnvelope size={12} />
                     Email

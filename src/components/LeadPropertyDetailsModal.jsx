@@ -680,6 +680,16 @@ const LeadPropertyDetailsModal = ({ open, propertyId, onClose }) => {
                           ) : (
                             <span className="pd2-inq-phone off">No phone</span>
                           )}
+                          {q.email ? (
+                            <a
+                              className="pd2-inq-phone"
+                              href={`mailto:${q.email}`}
+                              title="Email"
+                            >
+                              <FaEnvelope size={9} />
+                              {q.email}
+                            </a>
+                          ) : null}
                           {q.message ? (
                             <div
                               className="pd2-inq-msg"
