@@ -49,7 +49,9 @@ export const getAmenitiesPublicApi = () => API.get(PROPERTY.AMENITIES);
 export const approvePropertyApi = (id, payload = {}) => API.patch(PROPERTY.APPROVE(id), payload);
 export const rejectPropertyApi = (id, payload = {}) => API.patch(PROPERTY.REJECT(id), payload);
 export const makeFeaturedApi = (id, featured) =>
-  API.patch(PROPERTY.FEATURED(id), { featured: featured ? 1 : 0 });
+API.patch(PROPERTY.FEATURED(id), { featured: featured ? 1 : 0 });
+export const verifyPropertyApi = (id, verified) =>
+  API.patch(PROPERTY.VERIFY(id), { verified: verified ? 1 : 0 });
 
 export const getDashboardStatsApi = () => API.get(DASHBOARD.STATS);
 export const getAdminStatsApi = () => API.get(DASHBOARD.ADMIN_STATS);

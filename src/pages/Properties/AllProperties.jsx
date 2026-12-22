@@ -41,6 +41,7 @@ import {
   rejectPropertyApi,
   deletePropertyApi,
   makeFeaturedApi,
+  verifyPropertyApi,
   getOwnerApi,
 } from "../../services/auth.api";
 import PropertyEditModal from "./PropertyEditModal";
@@ -381,7 +382,7 @@ const AllProperties = () => {
   const handleFeatured = async (row) => {
     const next = Number(row.featured) ? 0 : 1;
     const toastId = toast.loading(
-      next ? "Marking property as featured…" : "Removing featured…"
+      next ? "Marking property as featured." : "Removing featured."
     );
     try {
       await makeFeaturedApi(row.id, next);
@@ -404,8 +405,38 @@ const AllProperties = () => {
     }
   };
 
+  // Super Admin's personal legal verification — independent of approval.
+  const handleVerify = async (row) => {
+    const next = Number(row.is_verified) ? 0 : 1;
+    const toastId = toast.loading(
+      next ? "Marking property as verified." : "Removing verification."
+    );
+    try {
+      await verifyPropertyApi(row.id, next);
+      await loadData();
+      if (view?.id === row.id) {
+        setView((prev) => ({ ...(prev || row), is_verified: next }));
+      }
+      toast.update(toastId, {
+        render: next
+          ? `${propertyCode(row.id)} marked as Verified.`
+          : `Verification removed from ${propertyCode(row.id)}.`,
+        type: "success",
+        isLoading: false,
+        autoClose: 3000,
+      });
+    } catch (err) {
+      toast.update(toastId, {
+        render: err?.response?.data?.message || "Failed to update verification.",
+        type: "error",
+        isLoading: false,
+        autoClose: 4000,
+      });
+    }
+  };
+
   const handleApprove = (id) => {
-    let commentText = "Verified and Approved";
+    let commentText = "Approved";
     toast(
       ({ closeToast }) => (
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
@@ -626,7 +657,7 @@ const AllProperties = () => {
       cell: (r) => (
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           <StatusPill tone={statusTone(statusOf(r))}>{statusOf(r)}</StatusPill>
-          {statusOf(r) === "Approved" ? (
+          {Number(r.is_verified) ? (
             <StatusPill tone="green">
               <FaCheck size={9} style={{ marginRight: 4 }} />
               Verified
@@ -685,27 +716,51 @@ const AllProperties = () => {
             <FaEdit />
           </button>
           {roleId === 1 && (
-            <button
-              type="button"
-              className={`lp-icon-btn ${Number(r.featured) ? "tone-amber" : "tone-blue"}`}
-              title={
-                Number(r.featured)
-                  ? "Remove from Featured Properties"
-                  : "Mark as Featured Property"
-              }
-              aria-label={`Toggle featured for property ${r.id}`}
-              onClick={() => handleFeatured(r)}
-            >
-              <FaStar
-                style={{
-                  color: Number(r.featured) ? "#f59e0b" : undefined,
-                  fill: Number(r.featured) ? "#f59e0b" : "currentColor",
-                }}
-              />
-            </button>
+            <>
+              <button
+                type="button"
+                className={`lp-icon-btn ${Number(r.is_verified) ? "tone-green" : "tone-blue"}`}
+                title={
+                  Number(r.is_verified)
+                    ? "Verified by Super Admin — click to remove verification"
+                    : "Mark as legally verified (Super Admin only)"
+                }
+                aria-label={
+                  Number(r.is_verified)
+                    ? `Remove verification from property ${r.id}`
+                    : `Verify property ${r.id}`
+                }
+                onClick={() => handleVerify(r)}
+              >
+                <FaShieldAlt
+                  style={{
+                    color: Number(r.is_verified) ? "#16a34a" : undefined,
+                    fill: Number(r.is_verified) ? "#16a34a" : "none",
+                  }}
+                />
+              </button>
+              <button
+                type="button"
+                className={`lp-icon-btn ${Number(r.featured) ? "tone-amber" : "tone-blue"}`}
+                title={
+                  Number(r.featured)
+                    ? "Remove from Featured Properties"
+                    : "Mark as Featured Property"
+                }
+                aria-label={`Toggle featured for property ${r.id}`}
+                onClick={() => handleFeatured(r)}
+              >
+                <FaStar
+                  style={{
+                    color: Number(r.featured) ? "#f59e0b" : undefined,
+                    fill: Number(r.featured) ? "#f59e0b" : "currentColor",
+                  }}
+                />
+              </button>
+            </>
           )}
           {statusGroup(statusOf(r)) === "Approved" ? (
-            <StatusPill tone="green">Verified</StatusPill>
+            <StatusPill tone="green">Approved</StatusPill>
           ) : (
             (() => {
               const own =
@@ -1072,7 +1127,7 @@ const AllProperties = () => {
                     <StatusPill tone={statusTone(statusOf(view))}>
                       {statusOf(view)}
                     </StatusPill>
-                    {statusOf(view) === "Approved" ? (
+                    {Number(view.is_verified) ? (
                       <StatusPill tone="green">
                         <FaCheck size={9} style={{ marginRight: 4 }} />
                         Verified
