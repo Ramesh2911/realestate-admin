@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { toast } from "react-toastify";
+import { propertyCode } from "../../utils/propertyCode";
 import {
   FaImage,
   FaTimes,
@@ -334,7 +335,7 @@ const PropertyEditModal = ({ open, propertyId, onClose, onSaved }) => {
       }}
       size="xl"
       title="Edit Property"
-      sub={propertyId ? `#PROP-${propertyId} · core fields, media & amenities` : ""}
+      sub={propertyId ? `${propertyCode(propertyId)} · core fields, media & amenities` : ""}
       footer={
         <>
           <button

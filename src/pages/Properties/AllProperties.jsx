@@ -44,6 +44,7 @@ import {
   getOwnerApi,
 } from "../../services/auth.api";
 import PropertyEditModal from "./PropertyEditModal";
+import { propertyCode } from "../../utils/propertyCode";
 import {
   ListHero,
   StatGrid,
@@ -409,7 +410,7 @@ const AllProperties = () => {
       ({ closeToast }) => (
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
           <strong style={{ fontSize: "13px", color: "#1b2b4b" }}>
-            Approve Property #{id}
+            Approve Property {propertyCode(id)}
           </strong>
           <input
             type="text"
@@ -477,7 +478,7 @@ const AllProperties = () => {
       ({ closeToast }) => (
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
           <strong style={{ fontSize: "13px", color: "#dc2626" }}>
-            Reject Property #{id}
+            Reject Property {propertyCode(id)}
           </strong>
           <input
             type="text"
@@ -562,7 +563,7 @@ const AllProperties = () => {
       label: "Property ID",
       sortable: true,
       width: "115px",
-      cell: (r) => <span className="lp-id">#PROP-{r.id}</span>,
+      cell: (r) => <span className="lp-id">{propertyCode(r.id)}</span>,
     },
     {
       key: "property_title",
@@ -786,7 +787,7 @@ const AllProperties = () => {
         `properties-${new Date().toISOString().slice(0, 10)}.csv`,
         rows,
         [
-          { label: "Property ID", value: (r) => `PROP-${r.id}` },
+          { label: "Property ID", value: (r) => propertyCode(r.id) },
           { label: "Title", value: (r) => r.property_title || r.title || "" },
           { label: "Type", value: (r) => r.property_type || "" },
           { label: "City", value: (r) => r.city || "" },
@@ -959,7 +960,7 @@ const AllProperties = () => {
         }}
         size="xl"
         title="Property Details"
-        sub={view ? `#PROP-${view.id} · full listing record` : ""}
+        sub={view ? `${propertyCode(view.id)} · full listing record` : ""}
         footer={
           view ? (
             <>
@@ -1570,7 +1571,7 @@ const AllProperties = () => {
         title="Delete this property?"
         message={
           delTarget
-            ? `#${delTarget.id} — “${delTarget.property_title || delTarget.title || "Untitled Property"}” will be permanently removed from the inventory. This cannot be undone.`
+            ? `${propertyCode(delTarget.id)} — “${delTarget.property_title || delTarget.title || "Untitled Property"}” will be permanently removed from the inventory. This cannot be undone.`
             : ""
         }
         confirmLabel="Delete"

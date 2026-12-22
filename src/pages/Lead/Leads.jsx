@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { toast } from "react-toastify";
+import { propertyCode } from "../../utils/propertyCode";
 import {
   FaPlus,
   FaEdit,
@@ -1233,7 +1234,7 @@ const Leads = () => {
                 <div key={g.group} className="lp-prop-group">
                   <div className="lp-prop-group-head">
                     <div className="lp-prop-group-title">
-                      {g.property_id ? `Property #${g.property_id}` : "Unassigned leads"}
+                      {g.property_id ? propertyCode(g.property_id) : "Unassigned leads"}
                     </div>
                     <span className="lp-tab-count">{fmtNum((g.leads || []).length)}</span>
                   </div>

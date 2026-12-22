@@ -1,5 +1,6 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import { Link } from "react-router-dom";
+import { propertyCode } from "../../utils/propertyCode";
 import {
   Chart as ChartJS,
   ArcElement,
@@ -494,7 +495,7 @@ const PropertiesTable = ({ rows }) => (
               const status = p.property_status || p.status || "Pending";
               return (
                 <tr key={p.id || p._id || idx}>
-                  <td className="cell-id">#{p.id || p._id || idx + 1}</td>
+                  <td className="cell-id">{propertyCode(p.id || p._id) || `#${idx + 1}`}</td>
                   <td>
                     <div className="cell-title">
                       {p.property_title || p.title || p.name || "—"}
@@ -581,7 +582,7 @@ const TopViewsTable = ({ rows }) => (
             {rows.map((p, idx) => (
               <tr key={p.id || idx}>
                 <td className="cell-id">#{idx + 1}</td>
-                <td className="cell-id">#{p.id}</td>
+                <td className="cell-id">{propertyCode(p.id)}</td>
                 <td>
                   <div className="cell-title">
                     {p.property_title || "—"}
@@ -951,7 +952,7 @@ const Dashboard = () => {
       ]);
       recentProperties.forEach((p) =>
         rows.push([
-          p.id || p._id || "",
+          propertyCode(p.id || p._id) || "",
           p.property_title || p.title || "",
           p.city || "",
           p.price || "",
