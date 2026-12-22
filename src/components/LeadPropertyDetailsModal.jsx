@@ -663,7 +663,19 @@ const LeadPropertyDetailsModal = ({ open, propertyId, onClose }) => {
                     const st = q.status || "New";
                     return (
                       <div key={q.id} className="pd2-inq-row">
-                        <div className="pd2-inq-avatar">{initialsOf(q.name)}</div>
+                        <div className="pd2-inq-avatar">
+                          {q.buyer_profile_image ? (
+                            <img
+                              src={resolveImageUrl(`/uploads/profile/${q.buyer_profile_image}`)}
+                              alt=""
+                              onError={(e) => {
+                                e.currentTarget.style.display = "none";
+                              }}
+                            />
+                          ) : (
+                            initialsOf(q.name)
+                          )}
+                        </div>
                         <div className="pd2-inq-main">
                           <div className="pd2-inq-name">
                             {q.name || "Guest buyer"}
