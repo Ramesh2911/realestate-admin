@@ -12,6 +12,7 @@ export const ROUTE_TITLES = {
   "/amenities": "Amenities",
   "/leads": "Leads",
   "/loans": "Loan",
+  "/newsletter": "Newsletter",
   "/seo": "SEO Management",
   "/footer": "Website Footer",
   "/page-content": "Page Content",

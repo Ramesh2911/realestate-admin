@@ -112,6 +112,13 @@ export const SUPER_ADMIN_MENU = [
     iconColor: "#10b981",
   },
   {
+    key: "newsletter",
+    label: "Newsletter",
+    path: "/newsletter",
+    icon: FaEnvelope,
+    iconColor: "#8b5cf6",
+  },
+  {
     key: "seo",
     label: "SEO Management",
     path: "/seo",
@@ -233,6 +240,13 @@ export const ADMIN_A_MENU = [
     iconColor: "#10b981",
   },
   {
+    key: "newsletter",
+    label: "Newsletter",
+    path: "/newsletter",
+    icon: FaEnvelope,
+    iconColor: "#8b5cf6",
+  },
+  {
     key: "reports",
     label: "Reports",
     path: "/reports",
@@ -305,6 +319,13 @@ export const ADMIN_B_MENU = [
     iconColor: "#10b981",
   },
   {
+    key: "newsletter",
+    label: "Newsletter",
+    path: "/newsletter",
+    icon: FaEnvelope,
+    iconColor: "#8b5cf6",
+  },
+  {
     key: "site-visits",
     label: "Site Visits",
     path: "/site-visits",
@@ -337,7 +358,7 @@ export const getMenuByRole = (roleName) => {
 /* ── Section grouping for premium sidebar labels ── */
 const SECTIONS = [
   { label: "Overview", keys: ["dashboard", "activity-logs"] },
-  { label: "Workspace", keys: ["users", "property", "leads", "loans", "site-visits"] },
+  { label: "Workspace", keys: ["users", "property", "leads", "loans", "newsletter", "site-visits"] },
   { label: "Insights", keys: ["seo", "footer", "page-content", "blog-posts", "partners", "banners", "reports"] },
   { label: "System", keys: ["settings", "roles"] },
 ];

@@ -21,6 +21,7 @@ const Developer = lazy(() => import("./pages/Developer/Developer"));
 const Owners = lazy(() => import("./pages/Owner/Owners"));
 const Leads = lazy(() => import("./pages/Lead/Leads"));
 const Loans = lazy(() => import("./pages/Loan/Loans"));
+const Newsletter = lazy(() => import("./pages/Newsletter/Newsletter"));
 const SiteVisits = lazy(() => import("./pages/SiteVisit/SiteVisits"));
 const Deals = lazy(() => import("./pages/Deal/Deals"));
 const Commissions = lazy(() => import("./pages/Commission/Commissions"));
@@ -104,6 +105,7 @@ function App() {
             <Route path="/buyers" element={<Buyers />} />
             <Route path="/leads" element={<Leads />} />
             <Route path="/loans" element={<Loans />} />
+            <Route path="/newsletter" element={<Newsletter />} />
             <Route path="/site-visits" element={<SiteVisits />} />
             <Route path="/deals" element={<Deals />} />
             <Route path="/commissions" element={<Commissions />} />
